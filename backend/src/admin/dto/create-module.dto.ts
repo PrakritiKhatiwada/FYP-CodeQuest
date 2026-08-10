@@ -7,8 +7,8 @@ export class CreateModuleDto {
 
   @IsString()
   @MinLength(1)
-  name: string;
+  name!: string;
 
   @IsInt()
-  unit: number;
+  unit!: number;
 }

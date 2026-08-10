@@ -2,7 +2,7 @@ import { IsInt, IsOptional, IsString, MinLength } from 'class-validator';
 
 export class CreateLessonDto {
   @IsString()
-  moduleId: string;
+  moduleId!: string;
 
   @IsOptional()
   @IsString()
@@ -10,7 +10,7 @@ export class CreateLessonDto {
 
   @IsString()
   @MinLength(1)
-  title: string;
+  title!: string;
 
   @IsOptional()
   @IsInt()
