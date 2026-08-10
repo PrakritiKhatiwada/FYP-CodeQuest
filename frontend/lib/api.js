@@ -75,6 +75,9 @@ export const api = {
   // Admin
   adminGetStats: () => request("/admin/stats"),
   adminGetUsers: () => request("/admin/users"),
+  adminUpdateUser: (id, body) =>
+    request(`/admin/users/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  adminDeleteUser: (id) => request(`/admin/users/${id}`, { method: "DELETE" }),
   adminGetLessons: () => request("/admin/lessons"),
   adminGetQuestions: (lessonId) => request(`/admin/questions?lessonId=${encodeURIComponent(lessonId)}`),
   adminCreateQuestion: (body) => request("/admin/questions", { method: "POST", body: JSON.stringify(body) }),

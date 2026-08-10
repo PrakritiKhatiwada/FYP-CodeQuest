@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { MODULES } from '../data/lessons.data';
 import { CreateQuestionDto } from './dto/create-question.dto';
 import { UpdateQuestionDto } from './dto/update-question.dto';
+import { UpdateUserDto } from './dto/update-user.dto';
 
 @Injectable()
 export class AdminService {
@@ -35,6 +36,36 @@ export class AdminService {
       },
       orderBy: { createdAt: 'desc' },
     });
+  }
+
+  async updateUser(id: number, dto: UpdateUserDto) {
+    await this.assertUserExists(id);
+    return this.prisma.user.update({
+      where: { id },
+      data: {
+        ...(dto.name !== undefined ? { name: dto.name } : {}),
+        ...(dto.email !== undefined ? { email: dto.email } : {}),
+        ...(dto.role !== undefined ? { role: dto.role } : {}),
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        createdAt: true,
+      },
+    });
+  }
+
+  async deleteUser(id: number) {
+    await this.assertUserExists(id);
+    await this.prisma.user.delete({ where: { id } });
+    return { deleted: true };
+  }
+
+  private async assertUserExists(id: number) {
+    const existing = await this.prisma.user.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException(`User ${id} not found`);
   }
 
   /** Lessons an admin can pick from, grouped by module, for the "add question" form. */
