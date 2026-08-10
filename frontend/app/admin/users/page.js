@@ -5,6 +5,32 @@ import { Pencil, Trash2, Check, X } from "lucide-react";
 import { Card, SectionTitle } from "../../../components/UI";
 import { api } from "../../../lib/api";
 
+function ConfirmModal({ open, title, message, onConfirm, onCancel }) {
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-5">
+        <h3 className="font-display font-extrabold text-lg text-cq-ink mb-2">{title}</h3>
+        <p className="text-sm text-cq-gray font-semibold mb-5">{message}</p>
+        <div className="flex justify-end gap-2">
+          <button
+            onClick={onCancel}
+            className="px-4 py-2 rounded-xl text-sm font-extrabold bg-cq-bgSoft text-cq-gray"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={onConfirm}
+            className="px-4 py-2 rounded-xl text-sm font-extrabold bg-cq-redDark text-white"
+          >
+            Delete
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function AdminUsersPage() {
   const [users, setUsers] = useState(null);
   const [usersError, setUsersError] = useState(null);
@@ -13,6 +39,9 @@ export default function AdminUsersPage() {
   const [savingId, setSavingId] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
   const [rowError, setRowError] = useState(null);
+
+  // { id, name } of the user pending delete confirmation
+  const [confirmTarget, setConfirmTarget] = useState(null);
 
   function loadUsers() {
     api
@@ -50,8 +79,14 @@ export default function AdminUsersPage() {
     }
   }
 
-  async function handleDelete(id) {
-    if (!window.confirm("Are you sure you want to delete this user? This cannot be undone.")) return;
+  function askDelete(u) {
+    setRowError(null);
+    setConfirmTarget({ id: u.id, name: u.name });
+  }
+
+  async function handleConfirmDelete() {
+    if (!confirmTarget) return;
+    const id = confirmTarget.id;
     setDeletingId(id);
     setRowError(null);
     try {
@@ -61,6 +96,7 @@ export default function AdminUsersPage() {
       setRowError(e.message);
     } finally {
       setDeletingId(null);
+      setConfirmTarget(null);
     }
   }
 
@@ -123,7 +159,7 @@ export default function AdminUsersPage() {
                             value={editForm.role}
                             onChange={(e) => setEditForm((f) => ({ ...f, role: e.target.value }))}
                           >
-                            <option value="user">user</option>
+                            <option value="student">student</option>
                             <option value="admin">admin</option>
                           </select>
                         ) : (
@@ -168,7 +204,7 @@ export default function AdminUsersPage() {
                               <Pencil size={15} />
                             </button>
                             <button
-                              onClick={() => handleDelete(u.id)}
+                              onClick={() => askDelete(u)}
                               disabled={deletingId === u.id}
                               className="p-1.5 rounded-lg bg-cq-bgSoft text-cq-gray hover:text-cq-redDark disabled:opacity-50"
                               title="Delete"
@@ -186,6 +222,14 @@ export default function AdminUsersPage() {
           </div>
         )}
       </Card>
+
+      <ConfirmModal
+        open={!!confirmTarget}
+        title="Delete user?"
+        message={`Delete "${confirmTarget?.name}"? This cannot be undone.`}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setConfirmTarget(null)}
+      />
     </div>
   );
 }

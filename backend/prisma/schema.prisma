@@ -34,3 +34,23 @@ model Question {
 
   @@index([lessonId])
 }
+
+model Module {
+  id        String   @id
+  name      String
+  unit      Int
+  createdAt DateTime @default(now())
+  lessons   Lesson[]
+}
+
+model Lesson {
+  id        String   @id
+  moduleId  String
+  title     String
+  xp        Int      @default(20)
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+  module    Module   @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+
+  @@index([moduleId])
+}

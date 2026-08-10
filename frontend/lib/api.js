@@ -79,6 +79,14 @@ export const api = {
     request(`/admin/users/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
   adminDeleteUser: (id) => request(`/admin/users/${id}`, { method: "DELETE" }),
   adminGetLessons: () => request("/admin/lessons"),
+  adminCreateModule: (body) => request("/admin/modules", { method: "POST", body: JSON.stringify(body) }),
+  adminUpdateModule: (id, body) =>
+    request(`/admin/modules/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(body) }),
+  adminDeleteModule: (id) => request(`/admin/modules/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  adminCreateLesson: (body) => request("/admin/lessons", { method: "POST", body: JSON.stringify(body) }),
+  adminUpdateLesson: (id, body) =>
+    request(`/admin/lessons/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(body) }),
+  adminDeleteLesson: (id) => request(`/admin/lessons/${encodeURIComponent(id)}`, { method: "DELETE" }),
   adminGetQuestions: (lessonId) => request(`/admin/questions?lessonId=${encodeURIComponent(lessonId)}`),
   adminCreateQuestion: (body) => request("/admin/questions", { method: "POST", body: JSON.stringify(body) }),
   adminUpdateQuestion: (id, body) =>

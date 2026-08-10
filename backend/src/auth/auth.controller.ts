@@ -21,7 +21,7 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   @Get('me')
   me(@Req() req: any) {
-    const userId: number = req.user.sub;
+    const userId: number = req.user.userId;
     return this.authService.me(userId);
   }
 }

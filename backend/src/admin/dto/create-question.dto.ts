@@ -1,12 +1,11 @@
-import { IsIn, IsInt, IsOptional, IsString, MinLength } from 'class-validator';
+import { IsInt, IsOptional, IsString, MinLength } from 'class-validator';
 
 export class CreateQuestionDto {
   @IsString()
-  @MinLength(1)
   lessonId: string;
 
-  @IsIn(['mcq', 'fill', 'code'])
-  type: 'mcq' | 'fill' | 'code';
+  @IsString()
+  type: string;
 
   @IsString()
   @MinLength(1)
@@ -16,15 +15,12 @@ export class CreateQuestionDto {
   @IsString()
   code?: string;
 
-  // mcq: string[] of options
   @IsOptional()
-  options?: string[];
+  options?: any;
 
-  // mcq: index (number) of the correct option. fill: expected string answer.
   @IsOptional()
-  answer?: number | string;
+  answer?: any;
 
-  // code: a regex pattern the submitted answer must match
   @IsOptional()
   @IsString()
   pattern?: string;

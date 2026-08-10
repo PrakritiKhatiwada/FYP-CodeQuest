@@ -14,6 +14,10 @@ import { AdminService } from './admin.service';
 import { CreateQuestionDto } from './dto/create-question.dto';
 import { UpdateQuestionDto } from './dto/update-question.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { CreateModuleDto } from './dto/create-module.dto';
+import { UpdateModuleDto } from './dto/update-module.dto';
+import { CreateLessonDto } from './dto/create-lesson.dto';
+import { UpdateLessonDto } from './dto/update-lesson.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { AdminGuard } from '../auth/guards/admin.guard';
 
@@ -45,6 +49,36 @@ export class AdminController {
   @Get('lessons')
   listLessons() {
     return this.adminService.listLessons();
+  }
+
+  @Post('modules')
+  createModule(@Body() dto: CreateModuleDto) {
+    return this.adminService.createModule(dto);
+  }
+
+  @Patch('modules/:id')
+  updateModule(@Param('id') id: string, @Body() dto: UpdateModuleDto) {
+    return this.adminService.updateModule(id, dto);
+  }
+
+  @Delete('modules/:id')
+  deleteModule(@Param('id') id: string) {
+    return this.adminService.deleteModule(id);
+  }
+
+  @Post('lessons')
+  createLesson(@Body() dto: CreateLessonDto) {
+    return this.adminService.createLesson(dto);
+  }
+
+  @Patch('lessons/:id')
+  updateLesson(@Param('id') id: string, @Body() dto: UpdateLessonDto) {
+    return this.adminService.updateLesson(id, dto);
+  }
+
+  @Delete('lessons/:id')
+  deleteLesson(@Param('id') id: string) {
+    return this.adminService.deleteLesson(id);
   }
 
   @Get('questions')
