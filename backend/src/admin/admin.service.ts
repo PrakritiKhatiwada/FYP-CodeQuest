@@ -8,6 +8,21 @@ import { UpdateQuestionDto } from './dto/update-question.dto';
 export class AdminService {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** Quick counts for the admin dashboard overview. */
+  async getStats() {
+    const [userCount, questionCount] = await Promise.all([
+      this.prisma.user.count(),
+      this.prisma.question.count(),
+    ]);
+    const lessonCount = MODULES.reduce((sum, mod) => sum + mod.lessons.length, 0);
+    return {
+      userCount,
+      questionCount,
+      lessonCount,
+      moduleCount: MODULES.length,
+    };
+  }
+
   /** All registered users, for the admin "who's using this" view. */
   async listUsers() {
     return this.prisma.user.findMany({

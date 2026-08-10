@@ -21,6 +21,11 @@ import { AdminGuard } from '../auth/guards/admin.guard';
 export class AdminController {
   constructor(private readonly adminService: AdminService) {}
 
+  @Get('stats')
+  getStats() {
+    return this.adminService.getStats();
+  }
+
   @Get('users')
   listUsers() {
     return this.adminService.listUsers();
