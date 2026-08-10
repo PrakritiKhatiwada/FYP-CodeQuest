@@ -73,6 +73,7 @@ export const api = {
   getQuests: () => request("/quests"),
 
   // Admin
+  adminGetStats: () => request("/admin/stats"),
   adminGetUsers: () => request("/admin/users"),
   adminGetLessons: () => request("/admin/lessons"),
   adminGetQuestions: (lessonId) => request(`/admin/questions?lessonId=${encodeURIComponent(lessonId)}`),
