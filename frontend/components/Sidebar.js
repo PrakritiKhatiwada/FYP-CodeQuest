@@ -24,7 +24,7 @@ export default function Sidebar() {
   }
 
   return (
-    <aside className="hidden lg:flex flex-col w-60 flex-shrink-0 border-r-2 border-cq-grayLight px-3 py-6 gap-1">
+    <aside className="hidden lg:flex flex-col w-60 flex-shrink-0 border-r-2 border-cq-grayLight px-3 py-6 gap-1 h-screen sticky top-0 overflow-y-auto">
       <Link href="/" className="flex items-center gap-2 px-3 mb-8">
         <div className="w-9 h-9 rounded-xl flex items-center justify-center text-white text-sm font-extrabold bg-cq-green">
           {"</>"}
@@ -47,7 +47,7 @@ export default function Sidebar() {
         );
       })}
 
-      <div className="mt-auto pt-4 border-t-2 border-cq-grayLight">
+      <div className="mt-auto pt-4 -mx-3 px-3 pb-3 border-t-2 border-cq-grayLight sticky bottom-0 bg-white">
         {user && <p className="px-3 text-xs font-bold text-cq-gray truncate mb-1">{user.name}</p>}
         <button
           onClick={handleLogout}
