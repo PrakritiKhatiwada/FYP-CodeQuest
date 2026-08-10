@@ -1,0 +1,36 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  password  String
+  role      String   @default("student")
+  createdAt DateTime @default(now())
+}
+
+// Extra questions an admin adds on top of the built-in lesson questions.
+// lessonId refers to a lesson id from the static curriculum (e.g. "html-1"),
+// it is not a foreign key since lessons themselves aren't stored in the DB.
+model Question {
+  id          Int      @id @default(autoincrement())
+  lessonId    String
+  type        String // 'mcq' | 'fill' | 'code'
+  prompt      String
+  code        String?
+  options     Json?
+  answer      Json? // number index for mcq, string for fill
+  pattern     String? // regex for code questions
+  hint        String?
+  placeholder String?
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  @@index([lessonId])
+}
