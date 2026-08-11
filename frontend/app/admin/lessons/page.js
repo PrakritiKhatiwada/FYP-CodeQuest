@@ -31,6 +31,42 @@ function ConfirmModal({ open, title, message, onConfirm, onCancel }) {
   );
 }
 
+function Bone({ className = "" }) {
+  return <div className={`animate-pulse rounded-lg bg-cq-grayLight/70 ${className}`} />;
+}
+
+function ModulesSkeleton() {
+  // Mirrors the module card shape: title row + a few lesson rows + add-lesson button.
+  return (
+    <div className="flex flex-col gap-6">
+      {[0, 1, 2].map((i) => (
+        <Card key={i}>
+          <div className="flex items-center justify-between mb-3">
+            <Bone className="h-5 w-40" />
+            <div className="flex items-center gap-2">
+              <Bone className="h-7 w-7 rounded-lg" />
+              <Bone className="h-7 w-7 rounded-lg" />
+              <Bone className="h-7 w-7 rounded-lg" />
+              <Bone className="h-7 w-7 rounded-lg" />
+            </div>
+          </div>
+          <div className="flex flex-col gap-2">
+            {[0, 1].map((j) => (
+              <div key={j} className="flex items-center justify-between px-3 py-3 rounded-xl bg-cq-bgSoft">
+                <Bone className="h-4 w-32" />
+                <div className="flex items-center gap-2">
+                  <Bone className="h-6 w-6 rounded-lg" />
+                  <Bone className="h-6 w-6 rounded-lg" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      ))}
+    </div>
+  );
+}
+
 export default function AdminLessonsPage() {
   const [modules, setModules] = useState(null);
   const [error, setError] = useState(null);
@@ -266,7 +302,7 @@ export default function AdminLessonsPage() {
         </Card>
       )}
 
-      {!modules && !error && <p className="text-sm text-cq-gray font-semibold">Loading…</p>}
+      {!modules && !error && <ModulesSkeleton />}
 
       {modules &&
         modules.map((mod) => (

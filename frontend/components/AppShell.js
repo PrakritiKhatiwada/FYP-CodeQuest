@@ -6,6 +6,38 @@ import BottomNav from "./BottomNav";
 import TopBar from "./TopBar";
 import RightPanel from "./RightPanel";
 
+function Bone({ className = "" }) {
+  return <div className={`animate-pulse rounded-lg bg-cq-grayLight/70 ${className}`} />;
+}
+
+function ContentSkeleton() {
+  return (
+    <div className="flex flex-col gap-6 p-4 lg:p-6">
+      {/* Page header */}
+      <div className="flex flex-col gap-2">
+        <Bone className="h-7 w-48" />
+        <Bone className="h-4 w-72" />
+      </div>
+
+      {/* Stat / summary cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <Bone className="h-20 w-full rounded-2xl" />
+        <Bone className="h-20 w-full rounded-2xl" />
+        <Bone className="h-20 w-full rounded-2xl" />
+        <Bone className="h-20 w-full rounded-2xl" />
+      </div>
+
+      {/* Main content block */}
+      <div className="flex flex-col gap-3">
+        <Bone className="h-4 w-32" />
+        <Bone className="h-16 w-full rounded-2xl" />
+        <Bone className="h-16 w-full rounded-2xl" />
+        <Bone className="h-16 w-full rounded-2xl" />
+      </div>
+    </div>
+  );
+}
+
 function Shell({ children }) {
   const { loading, error } = useAppData();
 
@@ -26,13 +58,7 @@ function Shell({ children }) {
                 README) — {error}
               </div>
             )}
-            {loading ? (
-              <div className="flex-1 flex items-center justify-center py-24 text-cq-gray font-bold font-display">
-                Loading CodeQuest…
-              </div>
-            ) : (
-              children
-            )}
+            {loading ? <ContentSkeleton /> : children}
           </div>
 
           <BottomNav />

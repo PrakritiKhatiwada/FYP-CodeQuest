@@ -41,6 +41,76 @@ function Bar({ label, value, max, colorClass, onClick }) {
   );
 }
 
+function Bone({ className = "" }) {
+  return <div className={`animate-pulse rounded-lg bg-cq-grayLight/70 ${className}`} />;
+}
+
+function AnalyticsSkeleton() {
+  return (
+    <>
+      {/* Stat cards row */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        {[0, 1, 2, 3].map((i) => (
+          <Card key={i}>
+            <div className="flex items-center gap-3">
+              <Bone className="h-10 w-10 rounded-xl" />
+              <div className="flex flex-col gap-2">
+                <Bone className="h-6 w-12" />
+                <Bone className="h-3 w-16" />
+              </div>
+            </div>
+          </Card>
+        ))}
+      </div>
+
+      {/* Signups chart */}
+      <Card>
+        <Bone className="h-4 w-48 mb-3" />
+        <div className="flex flex-col gap-3 mt-3">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <div key={i} className="flex items-center gap-3">
+              <Bone className="h-3 w-16" />
+              <Bone className="h-3 flex-1 rounded-full" />
+              <Bone className="h-3 w-6" />
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      {/* Two-column bottom cards */}
+      <div className="grid md:grid-cols-2 gap-4">
+        <Card>
+          <Bone className="h-4 w-28 mb-3" />
+          <div className="flex flex-col gap-3 mt-3">
+            <div className="flex items-center gap-3">
+              <Bone className="h-3 w-16" />
+              <Bone className="h-3 flex-1 rounded-full" />
+              <Bone className="h-3 w-6" />
+            </div>
+            <div className="flex items-center gap-3">
+              <Bone className="h-3 w-16" />
+              <Bone className="h-3 flex-1 rounded-full" />
+              <Bone className="h-3 w-6" />
+            </div>
+          </div>
+        </Card>
+        <Card>
+          <Bone className="h-4 w-48 mb-3" />
+          <div className="flex flex-col gap-3 mt-3">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="flex items-center gap-3">
+                <Bone className="h-3 w-16" />
+                <Bone className="h-3 flex-1 rounded-full" />
+                <Bone className="h-3 w-6" />
+              </div>
+            ))}
+          </div>
+        </Card>
+      </div>
+    </>
+  );
+}
+
 export default function AdminAnalyticsPage() {
   const router = useRouter();
   const [stats, setStats] = useState(null);
@@ -102,11 +172,7 @@ export default function AdminAnalyticsPage() {
         </Card>
       )}
 
-      {loading && !error && (
-        <Card>
-          <p className="text-sm text-cq-gray font-semibold">Loading…</p>
-        </Card>
-      )}
+      {loading && !error && <AnalyticsSkeleton />}
 
       {!loading && (
         <>
