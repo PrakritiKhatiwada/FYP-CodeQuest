@@ -1,24 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { HEARTS_MAX, MODULES } from '../data/lessons.data';
+import { HEARTS_MAX } from '../data/lessons.data';
 import { LessonStatus } from '../common/types';
 import { UserProgressEntity } from './entities/user-progress.entity';
+import { PrismaService } from '../prisma/prisma.service';
 
 function todayKey() {
   return new Date().toISOString().slice(0, 10);
-}
-
-function flatLessonIds(): string[] {
-  return MODULES.flatMap((m) => m.lessons.map((l) => l.id));
-}
-
-function initialLessonStatus(): Record<string, LessonStatus> {
-  const status: Record<string, LessonStatus> = {};
-  flatLessonIds().forEach((id, i) => {
-    status[id] = i === 0 ? 'unlocked' : 'locked';
-  });
-  return status;
 }
 
 @Injectable()
@@ -26,7 +15,26 @@ export class ProgressService {
   constructor(
     @InjectRepository(UserProgressEntity)
     private readonly repo: Repository<UserProgressEntity>,
+    private readonly prisma: PrismaService,
   ) {}
+
+  /** All lesson ids in curriculum order (by module unit, then lesson order). */
+  private async flatLessonIds(): Promise<string[]> {
+    const lessons = await this.prisma.lesson.findMany({
+      orderBy: [{ module: { unit: 'asc' } }, { order: 'asc' }, { id: 'asc' }],
+      select: { id: true },
+    });
+    return lessons.map((l) => l.id);
+  }
+
+  private async initialLessonStatus(): Promise<Record<string, LessonStatus>> {
+    const status: Record<string, LessonStatus> = {};
+    const ids = await this.flatLessonIds();
+    ids.forEach((id, i) => {
+      status[id] = i === 0 ? 'unlocked' : 'locked';
+    });
+    return status;
+  }
 
   private async findOrCreate(userId: string): Promise<UserProgressEntity> {
     let entity = await this.repo.findOne({ where: { userId } });
@@ -38,7 +46,7 @@ export class ProgressService {
         xp: 0,
         streak: 0,
         hearts: HEARTS_MAX,
-        lessonStatus: initialLessonStatus(),
+        lessonStatus: await this.initialLessonStatus(),
         lastActiveDate: null,
       });
       entity = await this.repo.save(entity);
@@ -77,7 +85,7 @@ export class ProgressService {
 
   async completeLesson(userId: string, lessonId: string, earnedXp: number): Promise<UserProgressEntity> {
     const entity = await this.findOrCreate(userId);
-    const order = flatLessonIds();
+    const order = await this.flatLessonIds();
     if (!order.includes(lessonId)) return entity;
 
     entity.lessonStatus = { ...entity.lessonStatus, [lessonId]: 'done' };
@@ -104,7 +112,8 @@ export class ProgressService {
     return Object.values(entity.lessonStatus).filter((s) => s === 'done').length;
   }
 
-  totalLessonsCount(): number {
-    return flatLessonIds().length;
+  /** NOTE: now async since lesson count comes from the database. Callers must `await` this. */
+  async totalLessonsCount(): Promise<number> {
+    return (await this.flatLessonIds()).length;
   }
 }

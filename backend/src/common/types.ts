@@ -1,5 +1,6 @@
 export type QuestionType = 'mcq' | 'fill' | 'code';
 
+// Shape of a question as stored/returned internally (includes answer-revealing fields).
 export interface Question {
   type: QuestionType;
   prompt: string;
@@ -9,20 +10,6 @@ export interface Question {
   pattern?: string; // hidden from public API responses
   hint?: string;
   placeholder?: string;
-}
-
-export interface Lesson {
-  id: string;
-  title: string;
-  xp: number;
-  questions: Question[];
-}
-
-export interface LessonModule {
-  id: string;
-  name: string;
-  unit: number;
-  lessons: Lesson[];
 }
 
 export type LessonStatus = 'locked' | 'unlocked' | 'done';
@@ -49,3 +36,7 @@ export interface PublicModule {
   unit: number;
   lessons: PublicLesson[];
 }
+
+// NOTE: Modules and Lessons are now fully database-driven (see Prisma's Module/Lesson
+// models). There is no longer a static curriculum — all module/lesson/question content
+// is created and managed by admins through the admin API.

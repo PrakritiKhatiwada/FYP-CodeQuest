@@ -1,6 +1,5 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { MODULES } from '../data/lessons.data';
 import { CreateQuestionDto } from './dto/create-question.dto';
 import { UpdateQuestionDto } from './dto/update-question.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -23,18 +22,17 @@ export class AdminService {
   constructor(private readonly prisma: PrismaService) {}
 
   async getStats() {
-    const [userCount, questionCount, dbModuleCount, dbLessonCount] = await Promise.all([
+    const [userCount, questionCount, moduleCount, lessonCount] = await Promise.all([
       this.prisma.user.count(),
       this.prisma.question.count(),
       this.prisma.module.count(),
       this.prisma.lesson.count(),
     ]);
-    const staticLessonCount = MODULES.reduce((sum, mod) => sum + mod.lessons.length, 0);
     return {
       userCount,
       questionCount,
-      lessonCount: staticLessonCount + dbLessonCount,
-      moduleCount: MODULES.length + dbModuleCount,
+      lessonCount,
+      moduleCount,
     };
   }
 
@@ -70,40 +68,28 @@ export class AdminService {
   }
 
   async listLessons() {
-    const staticList = MODULES.map((mod) => ({
-      id: mod.id,
-      name: mod.name,
-      unit: mod.unit,
-      custom: false,
-      lessons: mod.lessons.map((l) => ({
-        id: l.id,
-        title: l.title,
-        xp: l.xp,
-        builtInQuestionCount: l.questions.length,
-        custom: false,
-      })),
-    }));
-
-    const dbModules = await this.prisma.module.findMany({
+    const modules = await this.prisma.module.findMany({
       include: { lessons: { orderBy: [{ order: 'asc' }, { id: 'asc' }] } },
       orderBy: { unit: 'asc' },
     });
 
-    const customList = dbModules.map((mod) => ({
+    const questionCounts = await this.prisma.question.groupBy({
+      by: ['lessonId'],
+      _count: { _all: true },
+    });
+    const questionCountByLesson = new Map(questionCounts.map((c) => [c.lessonId, c._count._all]));
+
+    return modules.map((mod) => ({
       id: mod.id,
       name: mod.name,
       unit: mod.unit,
-      custom: true,
       lessons: mod.lessons.map((l) => ({
         id: l.id,
         title: l.title,
         xp: l.xp,
-        builtInQuestionCount: 0,
-        custom: true,
+        questionCount: questionCountByLesson.get(l.id) ?? 0,
       })),
     }));
-
-    return [...staticList, ...customList];
   }
 
   async createModule(dto: CreateModuleDto) {
@@ -114,7 +100,7 @@ export class AdminService {
   }
 
   async updateModule(id: string, dto: UpdateModuleDto) {
-    await this.assertDbModuleExists(id);
+    await this.assertModuleExists(id);
     return this.prisma.module.update({
       where: { id },
       data: {
@@ -125,7 +111,7 @@ export class AdminService {
   }
 
   async deleteModule(id: string) {
-    await this.assertDbModuleExists(id);
+    await this.assertModuleExists(id);
     const lessons = await this.prisma.lesson.findMany({ where: { moduleId: id }, select: { id: true } });
     const lessonIds = lessons.map((l) => l.id);
     if (lessonIds.length) {
@@ -136,29 +122,17 @@ export class AdminService {
   }
 
   private async assertModuleIdFree(id: string) {
-    if (MODULES.some((m) => m.id === id)) {
-      throw new BadRequestException(`Module id "${id}" is already used by a built-in module.`);
-    }
     const existing = await this.prisma.module.findUnique({ where: { id } });
     if (existing) throw new BadRequestException(`Module id "${id}" is already in use.`);
   }
 
-  private async assertDbModuleExists(id: string) {
+  private async assertModuleExists(id: string) {
     const existing = await this.prisma.module.findUnique({ where: { id } });
-    if (!existing) {
-      throw new NotFoundException(`Module ${id} not found (built-in modules cannot be edited).`);
-    }
-  }
-
-  private async findAnyModule(id: string) {
-    if (MODULES.some((m) => m.id === id)) return true;
-    const existing = await this.prisma.module.findUnique({ where: { id } });
-    return !!existing;
+    if (!existing) throw new NotFoundException(`Module ${id} not found`);
   }
 
   async createLesson(dto: CreateLessonDto) {
-    const moduleExists = await this.findAnyModule(dto.moduleId);
-    if (!moduleExists) throw new NotFoundException(`Module ${dto.moduleId} not found`);
+    await this.assertModuleExists(dto.moduleId);
 
     const id = dto.id ? slugify(dto.id) : slugify(`${dto.moduleId}-${dto.title}`);
     if (!id) throw new BadRequestException('Could not generate a valid lesson id from the title.');
@@ -176,7 +150,7 @@ export class AdminService {
   }
 
   async updateLesson(id: string, dto: UpdateLessonDto) {
-    await this.assertDbLessonExists(id);
+    await this.assertLessonExists(id);
     return this.prisma.lesson.update({
       where: { id },
       data: {
@@ -188,68 +162,40 @@ export class AdminService {
   }
 
   async deleteLesson(id: string) {
-    await this.assertDbLessonExists(id);
+    await this.assertLessonExists(id);
     await this.prisma.question.deleteMany({ where: { lessonId: id } });
     await this.prisma.lesson.delete({ where: { id } });
     return { deleted: true };
   }
 
   private async assertLessonIdFree(id: string) {
-    if (this.findStaticLesson(id)) {
-      throw new BadRequestException(`Lesson id "${id}" is already used by a built-in lesson.`);
-    }
     const existing = await this.prisma.lesson.findUnique({ where: { id } });
     if (existing) throw new BadRequestException(`Lesson id "${id}" is already in use.`);
   }
 
-  private async assertDbLessonExists(id: string) {
+  private async assertLessonExists(id: string) {
     const existing = await this.prisma.lesson.findUnique({ where: { id } });
-    if (!existing) {
-      throw new NotFoundException(`Lesson ${id} not found (built-in lessons cannot be edited).`);
-    }
-  }
-
-  private findStaticLesson(lessonId: string) {
-    for (const mod of MODULES) {
-      const lesson = mod.lessons.find((l) => l.id === lessonId);
-      if (lesson) return lesson;
-    }
-    return null;
-  }
-
-  private async lessonExistsAnywhere(lessonId: string) {
-    if (this.findStaticLesson(lessonId)) return true;
-    const existing = await this.prisma.lesson.findUnique({ where: { id: lessonId } });
-    return !!existing;
+    if (!existing) throw new NotFoundException(`Lesson ${id} not found`);
   }
 
   async getQuestionsForLesson(lessonId: string) {
-    const staticLesson = this.findStaticLesson(lessonId);
-    const dbLesson = staticLesson ? null : await this.prisma.lesson.findUnique({ where: { id: lessonId } });
+    const lesson = await this.prisma.lesson.findUnique({ where: { id: lessonId } });
+    if (!lesson) throw new NotFoundException(`Lesson ${lessonId} not found`);
 
-    if (!staticLesson && !dbLesson) {
-      throw new NotFoundException(`Lesson ${lessonId} not found`);
-    }
-
-    const custom = await this.prisma.question.findMany({
+    const questions = await this.prisma.question.findMany({
       where: { lessonId },
       orderBy: [{ order: 'asc' }, { id: 'asc' }],
     });
 
     return {
       lessonId,
-      lessonTitle: staticLesson ? staticLesson.title : dbLesson!.title,
-      builtIn: staticLesson
-        ? staticLesson.questions.map((q, i) => ({ ...q, index: i, source: 'built-in' as const }))
-        : [],
-      custom: custom.map((q) => ({ ...q, source: 'custom' as const })),
+      lessonTitle: lesson.title,
+      questions,
     };
   }
 
   async createQuestion(dto: CreateQuestionDto) {
-    if (!(await this.lessonExistsAnywhere(dto.lessonId))) {
-      throw new NotFoundException(`Lesson ${dto.lessonId} not found`);
-    }
+    await this.assertLessonExists(dto.lessonId);
     return this.prisma.question.create({
       data: {
         lessonId: dto.lessonId,

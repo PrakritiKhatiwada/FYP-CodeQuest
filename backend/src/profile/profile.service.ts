@@ -1,17 +1,25 @@
 import { Injectable } from '@nestjs/common';
 import { ProgressService } from '../progress/progress.service';
-import { MODULES } from '../data/lessons.data';
+import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
 export class ProfileService {
-  constructor(private readonly progressService: ProgressService) {}
+  constructor(
+    private readonly progressService: ProgressService,
+    private readonly prisma: PrismaService,
+  ) {}
 
   async getProfile(userId: string, name: string, email: string) {
     const state = await this.progressService.getProgress(userId);
     const completed = await this.progressService.lessonsCompletedCount(userId);
-    const total = this.progressService.totalLessonsCount();
+    const total = await this.progressService.totalLessonsCount();
 
-    const moduleProgress = MODULES.map((mod) => {
+    const modules = await this.prisma.module.findMany({
+      include: { lessons: { select: { id: true } } },
+      orderBy: { unit: 'asc' },
+    });
+
+    const moduleProgress = modules.map((mod) => {
       const done = mod.lessons.filter((l) => state.lessonStatus[l.id] === 'done').length;
       return { id: mod.id, name: mod.name, unit: mod.unit, done, total: mod.lessons.length };
     });

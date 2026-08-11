@@ -1,8 +1,9 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { HEARTS_MAX, MODULES, OFFSETS, UNIT_COLORS } from '../data/lessons.data';
-import { Lesson, LessonStatus, PublicModule, Question } from '../common/types';
+import { HEARTS_MAX, OFFSETS, UNIT_COLORS } from '../data/lessons.data';
+import { LessonStatus, PublicModule, Question } from '../common/types';
 import { ProgressService } from '../progress/progress.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { Lesson as PrismaLesson } from '@prisma/client';
 
 function normalize(s: string) {
   return s.trim().replace(/\s+/g, ' ');
@@ -15,16 +16,23 @@ export class LessonsService {
     private readonly prisma: PrismaService,
   ) {}
 
-  /** All modules/lessons with progress-aware status, answers stripped out. */
+  /** All modules/lessons (from the DB) with progress-aware status, answers stripped out. */
   async getPublicModules(userId: string): Promise<PublicModule[]> {
-    const progress = await this.progressService.getProgress(userId);
-    const customCounts = await this.prisma.question.groupBy({
-      by: ['lessonId'],
-      _count: { _all: true },
-    });
-    const customCountByLesson = new Map(customCounts.map((c) => [c.lessonId, c._count._all]));
+    const [progress, modules, questionCounts] = await Promise.all([
+      this.progressService.getProgress(userId),
+      this.prisma.module.findMany({
+        include: { lessons: { orderBy: [{ order: 'asc' }, { id: 'asc' }] } },
+        orderBy: { unit: 'asc' },
+      }),
+      this.prisma.question.groupBy({
+        by: ['lessonId'],
+        _count: { _all: true },
+      }),
+    ]);
 
-    return MODULES.map((mod) => ({
+    const questionCountByLesson = new Map(questionCounts.map((c) => [c.lessonId, c._count._all]));
+
+    return modules.map((mod) => ({
       id: mod.id,
       name: mod.name,
       unit: mod.unit,
@@ -32,7 +40,7 @@ export class LessonsService {
         id: lesson.id,
         title: lesson.title,
         xp: lesson.xp,
-        questionCount: lesson.questions.length + (customCountByLesson.get(lesson.id) ?? 0),
+        questionCount: questionCountByLesson.get(lesson.id) ?? 0,
         status: (progress.lessonStatus[lesson.id] ?? 'locked') as LessonStatus,
       })),
     }));
@@ -42,23 +50,20 @@ export class LessonsService {
     return { unitColors: UNIT_COLORS, heartsMax: HEARTS_MAX, offsets: OFFSETS };
   }
 
-  private findLesson(lessonId: string): Lesson {
-    for (const mod of MODULES) {
-      const lesson = mod.lessons.find((l) => l.id === lessonId);
-      if (lesson) return lesson;
-    }
-    throw new NotFoundException(`Lesson ${lessonId} not found`);
+  private async findLesson(lessonId: string): Promise<PrismaLesson> {
+    const lesson = await this.prisma.lesson.findUnique({ where: { id: lessonId } });
+    if (!lesson) throw new NotFoundException(`Lesson ${lessonId} not found`);
+    return lesson;
   }
 
-  /** Built-in questions plus any questions an admin has added, in a stable order. */
+  /** All admin-authored questions for a lesson, in a stable order. */
   private async getAllQuestions(lessonId: string): Promise<Question[]> {
-    const lesson = this.findLesson(lessonId);
-    const custom = await this.prisma.question.findMany({
+    const rows = await this.prisma.question.findMany({
       where: { lessonId },
       orderBy: [{ order: 'asc' }, { id: 'asc' }],
     });
 
-    const customAsQuestions: Question[] = custom.map((q) => ({
+    return rows.map((q) => ({
       type: q.type as Question['type'],
       prompt: q.prompt,
       code: q.code ?? undefined,
@@ -68,13 +73,11 @@ export class LessonsService {
       hint: q.hint ?? undefined,
       placeholder: q.placeholder ?? undefined,
     }));
-
-    return [...lesson.questions, ...customAsQuestions];
   }
 
   /** A lesson's questions with correct-answer fields stripped for the client. */
   async getLessonForPlay(lessonId: string) {
-    const lesson = this.findLesson(lessonId);
+    const lesson = await this.findLesson(lessonId);
     const questions = await this.getAllQuestions(lessonId);
     return {
       id: lesson.id,
@@ -95,7 +98,7 @@ export class LessonsService {
   }
 
   async checkAnswer(lessonId: string, questionIndex: number, selected?: number, textAnswer?: string) {
-    const lesson = this.findLesson(lessonId);
+    const lesson = await this.findLesson(lessonId);
     const questions = await this.getAllQuestions(lessonId);
     const q = questions[questionIndex];
     if (!q) throw new NotFoundException('Question not found');
@@ -113,7 +116,7 @@ export class LessonsService {
       }
     }
 
-    const xpPerQuestion = Math.round(lesson.xp / questions.length);
+    const xpPerQuestion = questions.length > 0 ? Math.round(lesson.xp / questions.length) : 0;
 
     return {
       correct,
