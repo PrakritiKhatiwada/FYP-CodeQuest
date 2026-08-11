@@ -10,7 +10,7 @@ const STAT_CARDS = [
   { key: "userCount", label: "Registered users", icon: Users, color: "bg-cq-blue", href: "/admin/users" },
   { key: "questionCount", label: "Admin-added questions", icon: HelpCircle, color: "bg-cq-green", href: "/admin/questions" },
   { key: "lessonCount", label: "Total lessons", icon: BookOpen, color: "bg-cq-purple", href: "/admin/lessons" },
-  { key: "moduleCount", label: "Total modules", icon: Layers, color: "bg-cq-orange", href: null },
+  { key: "moduleCount", label: "Total modules", icon: Layers, color: "bg-cq-yellow", href: null },
 ];
 
 export default function AdminDashboardPage() {

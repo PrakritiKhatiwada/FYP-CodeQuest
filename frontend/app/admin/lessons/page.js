@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Plus, Pencil, Trash2, Check, X, Lock } from "lucide-react";
+import { Plus, Pencil, Trash2, Check, X, ArrowUp, ArrowDown } from "lucide-react";
 import { Card, SectionTitle } from "../../../components/UI";
 import { api } from "../../../lib/api";
 
@@ -149,6 +149,40 @@ export default function AdminLessonsPage() {
     setConfirmTarget({ type: "lesson", id: lesson.id, name: lesson.title });
   }
 
+  // ---- Reorder handlers ----
+
+  async function moveModule(mod, direction) {
+    const sorted = [...modules].sort((a, b) => a.unit - b.unit);
+    const idx = sorted.findIndex((m) => m.id === mod.id);
+    const swapIdx = direction === "up" ? idx - 1 : idx + 1;
+    if (swapIdx < 0 || swapIdx >= sorted.length) return;
+
+    [sorted[idx], sorted[swapIdx]] = [sorted[swapIdx], sorted[idx]];
+    setRowError(null);
+    try {
+      await Promise.all(sorted.map((m, i) => api.adminUpdateModule(m.id, { unit: i + 1 })));
+      load();
+    } catch (e) {
+      setRowError(e.message);
+    }
+  }
+
+  async function moveLesson(mod, lesson, direction) {
+    const sorted = [...mod.lessons];
+    const idx = sorted.findIndex((l) => l.id === lesson.id);
+    const swapIdx = direction === "up" ? idx - 1 : idx + 1;
+    if (swapIdx < 0 || swapIdx >= sorted.length) return;
+
+    [sorted[idx], sorted[swapIdx]] = [sorted[swapIdx], sorted[idx]];
+    setRowError(null);
+    try {
+      await Promise.all(sorted.map((l, i) => api.adminUpdateLesson(l.id, { order: i })));
+      load();
+    } catch (e) {
+      setRowError(e.message);
+    }
+  }
+
   // ---- Shared confirm-modal action ----
 
   async function handleConfirmDelete() {
@@ -272,16 +306,29 @@ export default function AdminLessonsPage() {
                   <SectionTitle>
                     Unit {mod.unit} · {mod.name}
                   </SectionTitle>
-                  {!mod.custom && (
-                    <span title="Built-in module — not editable" className="text-cq-gray">
-                      <Lock size={13} />
-                    </span>
-                  )}
                 </div>
               )}
 
-              {mod.custom && editModuleId !== mod.id && (
+              {editModuleId !== mod.id && (
                 <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => moveModule(mod, "up")}
+                    disabled={[...modules].sort((a, b) => a.unit - b.unit)[0]?.id === mod.id}
+                    className="p-1.5 rounded-lg bg-cq-bgSoft text-cq-gray hover:text-cq-blue disabled:opacity-30 disabled:hover:text-cq-gray"
+                    title="Move module up"
+                  >
+                    <ArrowUp size={15} />
+                  </button>
+                  <button
+                    onClick={() => moveModule(mod, "down")}
+                    disabled={
+                      [...modules].sort((a, b) => a.unit - b.unit).slice(-1)[0]?.id === mod.id
+                    }
+                    className="p-1.5 rounded-lg bg-cq-bgSoft text-cq-gray hover:text-cq-blue disabled:opacity-30 disabled:hover:text-cq-gray"
+                    title="Move module down"
+                  >
+                    <ArrowDown size={15} />
+                  </button>
                   <button
                     onClick={() => startEditModule(mod)}
                     className="p-1.5 rounded-lg bg-cq-bgSoft text-cq-gray hover:text-cq-blue"
@@ -340,30 +387,39 @@ export default function AdminLessonsPage() {
                       <div className="flex items-center gap-2">
                         <span className="text-sm font-bold text-cq-ink">{lesson.title}</span>
                         <span className="text-xs font-extrabold text-cq-gray">{lesson.xp} XP</span>
-                        {!lesson.custom && (
-                          <span title="Built-in lesson — not editable" className="text-cq-gray">
-                            <Lock size={12} />
-                          </span>
-                        )}
                       </div>
-                      {lesson.custom && (
-                        <div className="flex items-center gap-2">
-                          <button
-                            onClick={() => startEditLesson(lesson)}
-                            className="p-1.5 rounded-lg bg-white text-cq-gray hover:text-cq-blue"
-                            title="Edit lesson"
-                          >
-                            <Pencil size={15} />
-                          </button>
-                          <button
-                            onClick={() => askDeleteLesson(lesson)}
-                            className="p-1.5 rounded-lg bg-white text-cq-gray hover:text-cq-redDark"
-                            title="Delete lesson"
-                          >
-                            <Trash2 size={15} />
-                          </button>
-                        </div>
-                      )}
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => moveLesson(mod, lesson, "up")}
+                          disabled={mod.lessons[0]?.id === lesson.id}
+                          className="p-1.5 rounded-lg bg-white text-cq-gray hover:text-cq-blue disabled:opacity-30 disabled:hover:text-cq-gray"
+                          title="Move lesson up"
+                        >
+                          <ArrowUp size={15} />
+                        </button>
+                        <button
+                          onClick={() => moveLesson(mod, lesson, "down")}
+                          disabled={mod.lessons.slice(-1)[0]?.id === lesson.id}
+                          className="p-1.5 rounded-lg bg-white text-cq-gray hover:text-cq-blue disabled:opacity-30 disabled:hover:text-cq-gray"
+                          title="Move lesson down"
+                        >
+                          <ArrowDown size={15} />
+                        </button>
+                        <button
+                          onClick={() => startEditLesson(lesson)}
+                          className="p-1.5 rounded-lg bg-white text-cq-gray hover:text-cq-blue"
+                          title="Edit lesson"
+                        >
+                          <Pencil size={15} />
+                        </button>
+                        <button
+                          onClick={() => askDeleteLesson(lesson)}
+                          className="p-1.5 rounded-lg bg-white text-cq-gray hover:text-cq-redDark"
+                          title="Delete lesson"
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
                     </>
                   )}
                 </div>

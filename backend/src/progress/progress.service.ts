@@ -36,30 +36,73 @@ export class ProgressService {
     return status;
   }
 
+  /**
+   * Makes sure `lessonStatus` has an entry for every lesson that currently
+   * exists in the DB, in curriculum order. This matters because lessonStatus
+   * is normally only seeded once, when the user's progress row is first
+   * created — if modules/lessons are added or reordered afterwards (e.g. via
+   * the admin panel), those new lesson ids would otherwise be missing from
+   * the map entirely and silently render as "locked" forever, even for the
+   * very first lesson in the curriculum.
+   *
+   * Walks the lessons in order and, for any id missing from the map:
+   *  - unlocks it if it's the first lesson overall, or if the lesson
+   *    immediately before it is already 'done'
+   *  - otherwise leaves it 'locked'
+   * Existing entries ('unlocked' / 'done') are always preserved as-is.
+   */
+  private reconcileLessonStatus(
+    order: string[],
+    current: Record<string, LessonStatus>,
+  ): { status: Record<string, LessonStatus>; changed: boolean } {
+    const status: Record<string, LessonStatus> = { ...current };
+    let changed = false;
+    let prevDone = true; // sentinel: "nothing before the first lesson", i.e. first lesson unlocks freely
+
+    for (const id of order) {
+      if (status[id] === undefined) {
+        status[id] = prevDone ? 'unlocked' : 'locked';
+        changed = true;
+      }
+      prevDone = status[id] === 'done';
+    }
+
+    return { status, changed };
+  }
+
   private async findOrCreate(userId: string): Promise<UserProgressEntity> {
     let entity = await this.repo.findOne({ where: { userId } });
-    if (entity) return entity;
 
-    try {
-      entity = this.repo.create({
-        userId,
-        xp: 0,
-        streak: 0,
-        hearts: HEARTS_MAX,
-        lessonStatus: await this.initialLessonStatus(),
-        lastActiveDate: null,
-      });
-      entity = await this.repo.save(entity);
-      return entity;
-    } catch (err: any) {
-      // Another concurrent request already created the row for this user —
-      // just re-fetch it instead of crashing.
-      if (err?.code === '23505') {
-        const existing = await this.repo.findOne({ where: { userId } });
-        if (existing) return existing;
+    if (!entity) {
+      try {
+        entity = this.repo.create({
+          userId,
+          xp: 0,
+          streak: 0,
+          hearts: HEARTS_MAX,
+          lessonStatus: await this.initialLessonStatus(),
+          lastActiveDate: null,
+        });
+        entity = await this.repo.save(entity);
+      } catch (err: any) {
+        // Another concurrent request already created the row for this user —
+        // just re-fetch it instead of crashing.
+        if (err?.code === '23505') {
+          entity = await this.repo.findOne({ where: { userId } });
+        }
+        if (!entity) throw err;
       }
-      throw err;
     }
+
+    // Reconcile in case lessons were added/reordered after this row existed.
+    const order = await this.flatLessonIds();
+    const { status, changed } = this.reconcileLessonStatus(order, entity.lessonStatus ?? {});
+    if (changed) {
+      entity.lessonStatus = status;
+      entity = await this.repo.save(entity);
+    }
+
+    return entity;
   }
 
   async getProgress(userId: string): Promise<UserProgressEntity> {

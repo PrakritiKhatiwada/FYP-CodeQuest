@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Trash2, Plus, Lock } from "lucide-react";
+import { Trash2, Plus } from "lucide-react";
 import { Card, SectionTitle, BigButton } from "../../../components/UI";
 import { api } from "../../../lib/api";
 
@@ -15,6 +15,18 @@ const EMPTY_FORM = {
   hint: "",
   placeholder: "",
 };
+
+// Confirmed shape from GET /admin/questions?lessonId=...:
+//   { lessonId, lessonTitle, questions: [...] }
+// This backend has no separate "built-in" question source — every
+// question lives in one table, so all of them are admin-added/custom.
+function normalizeLessonData(raw) {
+  if (!raw) return { lessonTitle: "", custom: [] };
+  return {
+    lessonTitle: raw.lessonTitle ?? "",
+    custom: Array.isArray(raw.questions) ? raw.questions : [],
+  };
+}
 
 export default function AdminQuestionsPage() {
   const [modules, setModules] = useState(null);
@@ -42,12 +54,16 @@ export default function AdminQuestionsPage() {
     setQuestionsError(null);
     api
       .adminGetQuestions(lessonId)
-      .then(setLessonData)
+      .then((raw) => {
+        setLessonData(normalizeLessonData(raw));
+      })
       .catch((e) => setQuestionsError(e.message));
   }, [lessonId]);
 
   function refreshQuestions() {
-    return api.adminGetQuestions(lessonId).then(setLessonData);
+    return api.adminGetQuestions(lessonId).then((raw) => {
+      setLessonData(normalizeLessonData(raw));
+    });
   }
 
   async function handleAddQuestion(e) {
@@ -161,25 +177,7 @@ export default function AdminQuestionsPage() {
       {lessonData && (
         <>
           <Card>
-            <SectionTitle>Built-in questions</SectionTitle>
-            <ul className="flex flex-col gap-2">
-              {lessonData.builtIn.map((q, i) => (
-                <li
-                  key={i}
-                  className="flex items-start gap-2 px-3 py-2 rounded-xl bg-cq-bgSoft text-sm font-semibold text-cq-ink"
-                >
-                  <Lock size={14} className="text-cq-gray mt-0.5 flex-shrink-0" />
-                  <span>
-                    <span className="uppercase text-xs font-extrabold text-cq-gray mr-2">{q.type}</span>
-                    {q.prompt}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </Card>
-
-          <Card>
-            <SectionTitle>Admin-added questions</SectionTitle>
+            <SectionTitle>Questions{lessonData.lessonTitle ? ` for ${lessonData.lessonTitle}` : ""}</SectionTitle>
             {lessonData.custom.length === 0 ? (
               <p className="text-sm text-cq-gray font-semibold">No custom questions yet for this lesson.</p>
             ) : (

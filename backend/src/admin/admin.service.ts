@@ -111,7 +111,13 @@ export class AdminService {
   }
 
   async deleteModule(id: string) {
-    await this.assertModuleExists(id);
+    const existing = await this.prisma.module.findUnique({ where: { id } });
+    if (!existing) {
+      // Already deleted (e.g. a stale UI list or a duplicate click) — the desired
+      // end state (module gone) is already true, so treat this as a success
+      // instead of surfacing a confusing "not found" error to the admin.
+      return { deleted: true };
+    }
     const lessons = await this.prisma.lesson.findMany({ where: { moduleId: id }, select: { id: true } });
     const lessonIds = lessons.map((l) => l.id);
     if (lessonIds.length) {
@@ -162,7 +168,11 @@ export class AdminService {
   }
 
   async deleteLesson(id: string) {
-    await this.assertLessonExists(id);
+    const existing = await this.prisma.lesson.findUnique({ where: { id } });
+    if (!existing) {
+      // Already deleted — treat as success rather than erroring (see deleteModule).
+      return { deleted: true };
+    }
     await this.prisma.question.deleteMany({ where: { lessonId: id } });
     await this.prisma.lesson.delete({ where: { id } });
     return { deleted: true };
@@ -231,7 +241,11 @@ export class AdminService {
   }
 
   async deleteQuestion(id: number) {
-    await this.assertQuestionExists(id);
+    const existing = await this.prisma.question.findUnique({ where: { id } });
+    if (!existing) {
+      // Already deleted — treat as success rather than erroring (see deleteModule).
+      return { deleted: true };
+    }
     await this.prisma.question.delete({ where: { id } });
     return { deleted: true };
   }
