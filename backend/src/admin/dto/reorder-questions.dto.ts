@@ -3,12 +3,11 @@ import { ArrayNotEmpty, ArrayUnique, IsArray, IsInt, IsNotEmpty, IsString } from
 export class ReorderQuestionsDto {
   @IsString()
   @IsNotEmpty()
-  lessonId: string;
+  lessonId!: string;
 
-  // Full, exact set of question ids for this lesson, in the new order.
   @IsArray()
   @ArrayNotEmpty()
   @ArrayUnique()
   @IsInt({ each: true })
-  orderedIds: number[];
+  orderedIds!: number[];
 }

@@ -132,6 +132,25 @@ export default function AdminQuestionsPage() {
       .finally(() => setLoadingQuestions(false));
   }, [lessonId]);
 
+  // Lock background scroll and allow Escape-to-close while the edit modal is open.
+  useEffect(() => {
+    if (editingId === null) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    function onKeyDown(e) {
+      if (e.key === "Escape") cancelEdit();
+    }
+    window.addEventListener("keydown", onKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editingId]);
+
   function refreshQuestions() {
     return api.adminGetQuestions(lessonId).then((raw) => {
       setLessonData(normalizeLessonData(raw));
@@ -271,6 +290,146 @@ export default function AdminQuestionsPage() {
     setOverIndex(null);
   }
 
+  // ---- Shared form fields (used by both the "Add" card and the edit modal) ----
+
+  function QuestionFormFields() {
+    return (
+      <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+        <div>
+          <label className="block text-xs font-extrabold text-cq-gray mb-1">Type</label>
+          <select
+            value={form.type}
+            onChange={(e) => setForm({ ...EMPTY_FORM, type: e.target.value })}
+            disabled={!!editingId}
+            className="w-full px-4 py-3 rounded-xl border-2 border-cq-grayLight outline-none focus:border-cq-blue font-semibold text-sm disabled:opacity-50"
+          >
+            <option value="mcq">Multiple choice</option>
+            <option value="fill">Fill in the blank</option>
+            <option value="code">Write code (regex-checked)</option>
+          </select>
+          {editingId && (
+            <p className="text-xs text-cq-gray mt-1">
+              Type can't be changed while editing — delete and re-add to change it.
+            </p>
+          )}
+        </div>
+
+        <div>
+          <label className="block text-xs font-extrabold text-cq-gray mb-1">Prompt</label>
+          <input
+            value={form.prompt}
+            onChange={(e) => setForm({ ...form, prompt: e.target.value })}
+            placeholder="e.g. Which tag creates a hyperlink?"
+            className="w-full px-4 py-3 rounded-xl border-2 border-cq-grayLight outline-none focus:border-cq-blue font-semibold text-sm"
+          />
+        </div>
+
+        {form.type === "mcq" && (
+          <div className="flex flex-col gap-2">
+            <label className="block text-xs font-extrabold text-cq-gray">
+              Options (select the correct one)
+            </label>
+            {form.options.map((opt, i) => (
+              <div key={i} className="flex items-center gap-2">
+                <input
+                  type="radio"
+                  name="correct-option"
+                  checked={Number(form.answer) === i}
+                  onChange={() => setForm({ ...form, answer: String(i) })}
+                />
+                <input
+                  value={opt}
+                  onChange={(e) => {
+                    const options = [...form.options];
+                    options[i] = e.target.value;
+                    setForm({ ...form, options });
+                  }}
+                  placeholder={`Option ${i + 1}`}
+                  className="flex-1 px-4 py-2.5 rounded-xl border-2 border-cq-grayLight outline-none focus:border-cq-blue font-semibold text-sm"
+                />
+              </div>
+            ))}
+          </div>
+        )}
+
+        {form.type === "fill" && (
+          <>
+            <div>
+              <label className="block text-xs font-extrabold text-cq-gray mb-1">
+                Code/text with a blank (use ____ for the blank)
+              </label>
+              <input
+                value={form.code}
+                onChange={(e) => setForm({ ...form, code: e.target.value })}
+                placeholder="<____>Hello world</p>"
+                className="w-full px-4 py-3 rounded-xl border-2 border-cq-grayLight outline-none focus:border-cq-blue font-mono text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-extrabold text-cq-gray mb-1">Correct answer</label>
+              <input
+                value={form.answer}
+                onChange={(e) => setForm({ ...form, answer: e.target.value })}
+                placeholder="p"
+                className="w-full px-4 py-3 rounded-xl border-2 border-cq-grayLight outline-none focus:border-cq-blue font-mono text-sm"
+              />
+            </div>
+          </>
+        )}
+
+        {form.type === "code" && (
+          <>
+            <div>
+              <label className="block text-xs font-extrabold text-cq-gray mb-1">
+                Regex pattern the submitted code must match
+              </label>
+              <input
+                value={form.pattern}
+                onChange={(e) => setForm({ ...form, pattern: e.target.value })}
+                placeholder="<h1>\\s*Welcome\\s*<\\/h1>"
+                className="w-full px-4 py-3 rounded-xl border-2 border-cq-grayLight outline-none focus:border-cq-blue font-mono text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-extrabold text-cq-gray mb-1">
+                Placeholder shown to the student
+              </label>
+              <input
+                value={form.placeholder}
+                onChange={(e) => setForm({ ...form, placeholder: e.target.value })}
+                placeholder="<h1>Welcome</h1>"
+                className="w-full px-4 py-3 rounded-xl border-2 border-cq-grayLight outline-none focus:border-cq-blue font-mono text-sm"
+              />
+            </div>
+          </>
+        )}
+
+        <div>
+          <label className="block text-xs font-extrabold text-cq-gray mb-1">Hint (optional)</label>
+          <input
+            value={form.hint}
+            onChange={(e) => setForm({ ...form, hint: e.target.value })}
+            className="w-full px-4 py-3 rounded-xl border-2 border-cq-grayLight outline-none focus:border-cq-blue font-semibold text-sm"
+          />
+        </div>
+
+        {formError && <p className="text-cq-redDark text-sm font-bold">{formError}</p>}
+
+        <div className="flex items-center gap-2 mt-1">
+          <Plus size={18} className="text-cq-green" />
+          <div className="flex-1">
+            <BigButton
+              type="submit"
+              disabled={submitting}
+              label={submitting ? (editingId ? "SAVING…" : "ADDING…") : editingId ? "SAVE CHANGES" : "ADD QUESTION"}
+              color="green"
+            />
+          </div>
+        </div>
+      </form>
+    );
+  }
+
   if (loadError) {
     return <p className="text-cq-redDark font-bold">{loadError}</p>;
   }
@@ -408,155 +567,45 @@ export default function AdminQuestionsPage() {
               )}
             </Card>
 
-            <Card>
-              <div className="flex items-center justify-between mb-1">
-                <SectionTitle>{editingId ? "Edit question" : "Add a question"}</SectionTitle>
-                {editingId && (
-                  <button
-                    type="button"
-                    onClick={cancelEdit}
-                    className="text-xs font-extrabold text-cq-gray hover:text-cq-ink"
-                  >
-                    Cancel
-                  </button>
-                )}
-              </div>
-              <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-                <div>
-                  <label className="block text-xs font-extrabold text-cq-gray mb-1">Type</label>
-                  <select
-                    value={form.type}
-                    onChange={(e) => setForm({ ...EMPTY_FORM, type: e.target.value })}
-                    disabled={!!editingId}
-                    className="w-full px-4 py-3 rounded-xl border-2 border-cq-grayLight outline-none focus:border-cq-blue font-semibold text-sm disabled:opacity-50"
-                  >
-                    <option value="mcq">Multiple choice</option>
-                    <option value="fill">Fill in the blank</option>
-                    <option value="code">Write code (regex-checked)</option>
-                  </select>
-                  {editingId && (
-                    <p className="text-xs text-cq-gray mt-1">
-                      Type can't be changed while editing — delete and re-add to change it.
-                    </p>
-                  )}
+            {/* Add-question card stays inline at the bottom, same as before. */}
+            {editingId === null && (
+              <Card>
+                <div className="flex items-center justify-between mb-1">
+                  <SectionTitle>Add a question</SectionTitle>
                 </div>
-
-                <div>
-                  <label className="block text-xs font-extrabold text-cq-gray mb-1">Prompt</label>
-                  <input
-                    value={form.prompt}
-                    onChange={(e) => setForm({ ...form, prompt: e.target.value })}
-                    placeholder="e.g. Which tag creates a hyperlink?"
-                    className="w-full px-4 py-3 rounded-xl border-2 border-cq-grayLight outline-none focus:border-cq-blue font-semibold text-sm"
-                  />
-                </div>
-
-                {form.type === "mcq" && (
-                  <div className="flex flex-col gap-2">
-                    <label className="block text-xs font-extrabold text-cq-gray">
-                      Options (select the correct one)
-                    </label>
-                    {form.options.map((opt, i) => (
-                      <div key={i} className="flex items-center gap-2">
-                        <input
-                          type="radio"
-                          name="correct-option"
-                          checked={Number(form.answer) === i}
-                          onChange={() => setForm({ ...form, answer: String(i) })}
-                        />
-                        <input
-                          value={opt}
-                          onChange={(e) => {
-                            const options = [...form.options];
-                            options[i] = e.target.value;
-                            setForm({ ...form, options });
-                          }}
-                          placeholder={`Option ${i + 1}`}
-                          className="flex-1 px-4 py-2.5 rounded-xl border-2 border-cq-grayLight outline-none focus:border-cq-blue font-semibold text-sm"
-                        />
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {form.type === "fill" && (
-                  <>
-                    <div>
-                      <label className="block text-xs font-extrabold text-cq-gray mb-1">
-                        Code/text with a blank (use ____ for the blank)
-                      </label>
-                      <input
-                        value={form.code}
-                        onChange={(e) => setForm({ ...form, code: e.target.value })}
-                        placeholder="<____>Hello world</p>"
-                        className="w-full px-4 py-3 rounded-xl border-2 border-cq-grayLight outline-none focus:border-cq-blue font-mono text-sm"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-extrabold text-cq-gray mb-1">Correct answer</label>
-                      <input
-                        value={form.answer}
-                        onChange={(e) => setForm({ ...form, answer: e.target.value })}
-                        placeholder="p"
-                        className="w-full px-4 py-3 rounded-xl border-2 border-cq-grayLight outline-none focus:border-cq-blue font-mono text-sm"
-                      />
-                    </div>
-                  </>
-                )}
-
-                {form.type === "code" && (
-                  <>
-                    <div>
-                      <label className="block text-xs font-extrabold text-cq-gray mb-1">
-                        Regex pattern the submitted code must match
-                      </label>
-                      <input
-                        value={form.pattern}
-                        onChange={(e) => setForm({ ...form, pattern: e.target.value })}
-                        placeholder="<h1>\\s*Welcome\\s*<\\/h1>"
-                        className="w-full px-4 py-3 rounded-xl border-2 border-cq-grayLight outline-none focus:border-cq-blue font-mono text-sm"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-extrabold text-cq-gray mb-1">
-                        Placeholder shown to the student
-                      </label>
-                      <input
-                        value={form.placeholder}
-                        onChange={(e) => setForm({ ...form, placeholder: e.target.value })}
-                        placeholder="<h1>Welcome</h1>"
-                        className="w-full px-4 py-3 rounded-xl border-2 border-cq-grayLight outline-none focus:border-cq-blue font-mono text-sm"
-                      />
-                    </div>
-                  </>
-                )}
-
-                <div>
-                  <label className="block text-xs font-extrabold text-cq-gray mb-1">Hint (optional)</label>
-                  <input
-                    value={form.hint}
-                    onChange={(e) => setForm({ ...form, hint: e.target.value })}
-                    className="w-full px-4 py-3 rounded-xl border-2 border-cq-grayLight outline-none focus:border-cq-blue font-semibold text-sm"
-                  />
-                </div>
-
-                {formError && <p className="text-cq-redDark text-sm font-bold">{formError}</p>}
-
-                <div className="flex items-center gap-2 mt-1">
-                  <Plus size={18} className="text-cq-green" />
-                  <div className="flex-1">
-                    <BigButton
-                      type="submit"
-                      disabled={submitting}
-                      label={submitting ? (editingId ? "SAVING…" : "ADDING…") : editingId ? "SAVE CHANGES" : "ADD QUESTION"}
-                      color="green"
-                    />
-                  </div>
-                </div>
-              </form>
-            </Card>
+                <QuestionFormFields />
+              </Card>
+            )}
           </>
         )
+      )}
+
+      {/* Edit-question modal: pops up near the top of the screen instead of
+          the form appearing inline at the bottom of the page. */}
+      {editingId !== null && (
+        <div
+          className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-cq-ink/50 px-4 pt-10 pb-10 sm:pt-16"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) cancelEdit();
+          }}
+        >
+          <div className="w-full max-w-lg">
+            <Card>
+              <div className="flex items-center justify-between mb-1">
+                <SectionTitle>Edit question</SectionTitle>
+                <button
+                  type="button"
+                  onClick={cancelEdit}
+                  aria-label="Close"
+                  className="text-cq-gray hover:text-cq-ink"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+              <QuestionFormFields />
+            </Card>
+          </div>
+        </div>
       )}
     </div>
   );
