@@ -8,6 +8,64 @@ import { api } from "../../lib/api";
 import { useAppData } from "../../context/AppDataContext";
 import { useAuth } from "../../context/AuthContext";
 
+// ---- Skeleton building blocks ----------------------------------------
+
+function Bone({ className = "" }) {
+  return <div className={`animate-pulse rounded-lg bg-cq-grayLight/70 ${className}`} />;
+}
+
+function ProfileSkeleton() {
+  return (
+    <div className="max-w-2xl mx-auto px-4 py-6">
+      <div className="flex items-center gap-4 mb-6">
+        <Bone className="w-16 h-16 rounded-full flex-shrink-0" />
+        <div className="flex flex-col gap-2">
+          <Bone className="h-6 w-40" />
+          <Bone className="h-3 w-48" />
+          <Bone className="h-3 w-32" />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-3 gap-3 mb-6">
+        {[0, 1, 2].map((i) => (
+          <Card key={i} className="flex flex-col items-center gap-2 py-4">
+            <Bone className="w-6 h-6 rounded-full" />
+            <Bone className="h-5 w-10" />
+            <Bone className="h-3 w-16" />
+          </Card>
+        ))}
+      </div>
+
+      <Bone className="h-4 w-36 mb-2" />
+      <div className="flex flex-col gap-2 mb-6">
+        {[0, 1, 2].map((i) => (
+          <Card key={i} className="flex items-center gap-3">
+            <Bone className="h-4 flex-1" />
+            <Bone className="w-32 h-2 rounded-full" />
+            <Bone className="h-3 w-10" />
+          </Card>
+        ))}
+      </div>
+
+      <Bone className="h-4 w-32 mb-2" />
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-8">
+        {[0, 1, 2, 3, 4, 5].map((i) => (
+          <Card key={i} className="flex flex-col items-center gap-2 py-4">
+            <Bone className="w-8 h-8 rounded-full" />
+            <Bone className="h-3 w-20" />
+            <Bone className="h-2 w-24" />
+          </Card>
+        ))}
+      </div>
+
+      <div className="max-w-xs flex flex-col gap-3">
+        <Bone className="h-12 w-full rounded-2xl" />
+        <Bone className="h-12 w-full rounded-2xl" />
+      </div>
+    </div>
+  );
+}
+
 export default function ProfilePage() {
   const { reload } = useAppData();
   const { logout } = useAuth();
@@ -43,7 +101,7 @@ export default function ProfilePage() {
   }
 
   if (error) return <p className="p-6 text-cq-redDark font-bold text-sm">{error}</p>;
-  if (!profile) return <p className="p-6 text-cq-gray font-semibold">Loading profile…</p>;
+  if (!profile) return <ProfileSkeleton />;
 
   return (
     <div className="max-w-2xl mx-auto px-4 py-6">

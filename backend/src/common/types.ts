@@ -1,4 +1,4 @@
-export type QuestionType = 'mcq' | 'fill' | 'code';
+export type QuestionType = 'mcq' | 'multi' | 'fill' | 'code';
 
 // Shape of a question as stored/returned internally (includes answer-revealing fields).
 export interface Question {
@@ -6,7 +6,7 @@ export interface Question {
   prompt: string;
   code?: string;
   options?: string[];
-  answer?: number | string; // hidden from public API responses
+  answer?: number | number[] | string; // hidden from public API responses. number[] for 'multi'.
   pattern?: string; // hidden from public API responses
   hint?: string;
   placeholder?: string;

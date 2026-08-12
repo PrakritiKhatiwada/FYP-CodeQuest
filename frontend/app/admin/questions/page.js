@@ -11,6 +11,7 @@ const EMPTY_FORM = {
   code: "",
   options: ["", "", "", ""],
   answer: "0",
+  correctAnswers: [], // used by "multi" — indices of correct options
   pattern: "",
   hint: "",
   placeholder: "",
@@ -28,15 +29,16 @@ function normalizeLessonData(raw) {
 
 // Turn a saved question (server shape) back into edit-form shape.
 function questionToForm(q) {
+  const hasOptions = q.type === "mcq" || q.type === "multi";
   return {
     type: q.type,
     prompt: q.prompt ?? "",
     code: q.code ?? "",
-    options:
-      q.type === "mcq"
-        ? [...(q.options ?? []), "", "", "", ""].slice(0, Math.max(4, (q.options ?? []).length))
-        : ["", "", "", ""],
-    answer: q.answer !== undefined && q.answer !== null ? String(q.answer) : "0",
+    options: hasOptions
+      ? [...(q.options ?? []), "", "", "", ""].slice(0, Math.max(4, (q.options ?? []).length))
+      : ["", "", "", ""],
+    answer: q.answer !== undefined && q.answer !== null && !Array.isArray(q.answer) ? String(q.answer) : "0",
+    correctAnswers: q.type === "multi" ? (Array.isArray(q.answer) ? q.answer : []) : [],
     pattern: q.pattern ?? "",
     hint: q.hint ?? "",
     placeholder: q.placeholder ?? "",
@@ -157,6 +159,16 @@ export default function AdminQuestionsPage() {
     });
   }
 
+  function toggleMultiAnswer(i) {
+    setForm((f) => {
+      const has = f.correctAnswers.includes(i);
+      const correctAnswers = has
+        ? f.correctAnswers.filter((x) => x !== i)
+        : [...f.correctAnswers, i].sort((a, b) => a - b);
+      return { ...f, correctAnswers };
+    });
+  }
+
   function buildBody() {
     const body = {
       lessonId,
@@ -174,6 +186,13 @@ export default function AdminQuestionsPage() {
       }
       body.options = options;
       body.answer = answerIndex;
+    } else if (form.type === "multi") {
+      const options = form.options.map((o) => o.trim()).filter(Boolean);
+      if (options.length < 2) return { error: "Add at least 2 options." };
+      const answerIndices = form.correctAnswers.filter((n) => n >= 0 && n < options.length);
+      if (answerIndices.length < 1) return { error: "Pick at least one correct option." };
+      body.options = options;
+      body.answer = answerIndices;
     } else if (form.type === "fill") {
       if (!form.code.trim()) return { error: "Add the code/text with a blank for a fill-in-the-blank question." };
       if (!form.answer.trim()) return { error: "Add the expected answer." };
@@ -293,6 +312,8 @@ export default function AdminQuestionsPage() {
   // ---- Shared form fields (used by both the "Add" card and the edit modal) ----
 
   function QuestionFormFields() {
+    const hasOptions = form.type === "mcq" || form.type === "multi";
+
     return (
       <form onSubmit={handleSubmit} className="flex flex-col gap-3">
         <div>
@@ -304,6 +325,7 @@ export default function AdminQuestionsPage() {
             className="w-full px-4 py-3 rounded-xl border-2 border-cq-grayLight outline-none focus:border-cq-blue font-semibold text-sm disabled:opacity-50"
           >
             <option value="mcq">Multiple choice</option>
+            <option value="multi">Multiple correct answers</option>
             <option value="fill">Fill in the blank</option>
             <option value="code">Write code (regex-checked)</option>
           </select>
@@ -324,18 +346,20 @@ export default function AdminQuestionsPage() {
           />
         </div>
 
-        {form.type === "mcq" && (
+        {hasOptions && (
           <div className="flex flex-col gap-2">
             <label className="block text-xs font-extrabold text-cq-gray">
-              Options (select the correct one)
+              Options ({form.type === "multi" ? "select all correct ones" : "select the correct one"})
             </label>
             {form.options.map((opt, i) => (
               <div key={i} className="flex items-center gap-2">
                 <input
-                  type="radio"
-                  name="correct-option"
-                  checked={Number(form.answer) === i}
-                  onChange={() => setForm({ ...form, answer: String(i) })}
+                  type={form.type === "multi" ? "checkbox" : "radio"}
+                  name={form.type === "multi" ? undefined : "correct-option"}
+                  checked={form.type === "multi" ? form.correctAnswers.includes(i) : Number(form.answer) === i}
+                  onChange={() =>
+                    form.type === "multi" ? toggleMultiAnswer(i) : setForm({ ...form, answer: String(i) })
+                  }
                 />
                 <input
                   value={opt}

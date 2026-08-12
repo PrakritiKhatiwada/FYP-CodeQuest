@@ -9,6 +9,17 @@ function normalize(s: string) {
   return s.trim().replace(/\s+/g, ' ');
 }
 
+/** True if two arrays contain the same set of values, ignoring order and duplicates. */
+function sameSet(a: number[], b: number[]) {
+  const setA = new Set(a);
+  const setB = new Set(b);
+  if (setA.size !== setB.size) return false;
+  for (const v of setA) {
+    if (!setB.has(v)) return false;
+  }
+  return true;
+}
+
 @Injectable()
 export class LessonsService {
   constructor(
@@ -68,7 +79,7 @@ export class LessonsService {
       prompt: q.prompt,
       code: q.code ?? undefined,
       options: (q.options as string[] | null) ?? undefined,
-      answer: (q.answer as number | string | null) ?? undefined,
+      answer: (q.answer as number | number[] | string | null) ?? undefined,
       pattern: q.pattern ?? undefined,
       hint: q.hint ?? undefined,
       placeholder: q.placeholder ?? undefined,
@@ -97,7 +108,12 @@ export class LessonsService {
     };
   }
 
-  async checkAnswer(lessonId: string, questionIndex: number, selected?: number, textAnswer?: string) {
+  async checkAnswer(
+    lessonId: string,
+    questionIndex: number,
+    selected?: number | number[],
+    textAnswer?: string,
+  ) {
     const lesson = await this.findLesson(lessonId);
     const questions = await this.getAllQuestions(lessonId);
     const q = questions[questionIndex];
@@ -106,6 +122,10 @@ export class LessonsService {
     let correct = false;
     if (q.type === 'mcq') {
       correct = selected === q.answer;
+    } else if (q.type === 'multi') {
+      const selectedArr = Array.isArray(selected) ? selected : selected !== undefined ? [selected] : [];
+      const answerArr = Array.isArray(q.answer) ? q.answer : q.answer !== undefined ? [q.answer as number] : [];
+      correct = sameSet(selectedArr, answerArr);
     } else if (q.type === 'fill') {
       correct = normalize(textAnswer ?? '').toLowerCase() === normalize(String(q.answer ?? '')).toLowerCase();
     } else if (q.type === 'code') {
@@ -122,7 +142,8 @@ export class LessonsService {
       correct,
       earnedXp: correct ? xpPerQuestion : 0,
       hint: !correct ? q.hint ?? q.placeholder : undefined,
-      correctOption: q.type === 'mcq' ? (q.answer as number) : undefined,
+      correctOption:
+        q.type === 'mcq' || q.type === 'multi' ? (q.answer as number | number[]) : undefined,
       isLastQuestion: questionIndex === questions.length - 1,
     };
   }

@@ -2,8 +2,8 @@ import { IsIn, IsInt, IsOptional, IsString, MinLength } from 'class-validator';
 
 export class UpdateQuestionDto {
   @IsOptional()
-  @IsIn(['mcq', 'fill', 'code'])
-  type?: 'mcq' | 'fill' | 'code';
+  @IsIn(['mcq', 'multi', 'fill', 'code'])
+  type?: 'mcq' | 'multi' | 'fill' | 'code';
 
   @IsOptional()
   @IsString()
@@ -17,8 +17,9 @@ export class UpdateQuestionDto {
   @IsOptional()
   options?: string[];
 
+  // number: mcq answer index. number[]: multi-select correct indices. string: fill-in-the-blank answer.
   @IsOptional()
-  answer?: number | string;
+  answer?: number | number[] | string;
 
   @IsOptional()
   @IsString()
