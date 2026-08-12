@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateQuestionDto } from './dto/create-question.dto';
 import { UpdateQuestionDto } from './dto/update-question.dto';
@@ -206,6 +207,19 @@ export class AdminService {
 
   async createQuestion(dto: CreateQuestionDto) {
     await this.assertLessonExists(dto.lessonId);
+
+    // Auto-append to the end of this lesson's order unless the caller
+    // explicitly specified one, so new questions don't all collide at 0
+    // and jump to the front of the list.
+    let order = dto.order;
+    if (order === undefined) {
+      const last = await this.prisma.question.findFirst({
+        where: { lessonId: dto.lessonId },
+        orderBy: { order: 'desc' },
+      });
+      order = last ? last.order + 1 : 0;
+    }
+
     return this.prisma.question.create({
       data: {
         lessonId: dto.lessonId,
@@ -217,7 +231,7 @@ export class AdminService {
         pattern: dto.pattern,
         hint: dto.hint,
         placeholder: dto.placeholder,
-        order: dto.order ?? 0,
+        order,
       },
     });
   }
@@ -253,5 +267,43 @@ export class AdminService {
   private async assertQuestionExists(id: number) {
     const existing = await this.prisma.question.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException(`Question ${id} not found`);
+  }
+
+  // Body: { lessonId, orderedIds } — orderedIds must be the full, exact
+  // set of question ids belonging to this lesson, in the new order.
+  //
+  // Uses a single raw UPDATE with a CASE expression instead of N
+  // sequential updates inside $transaction. This avoids Prisma's
+  // interactive transaction timeout (default 5000ms) entirely, since
+  // it's one DB round trip regardless of how many questions there are.
+  // Values are fully parameterized via Prisma.sql/Prisma.join, so this
+  // is safe from SQL injection.
+  async reorderQuestions(lessonId: string, orderedIds: number[]) {
+    await this.assertLessonExists(lessonId);
+
+    const existing = await this.prisma.question.findMany({
+      where: { lessonId },
+      select: { id: true },
+    });
+    const existingIds = new Set(existing.map((q) => q.id));
+
+    const allBelong = orderedIds.every((id) => existingIds.has(id));
+    if (!allBelong || orderedIds.length !== existingIds.size) {
+      throw new BadRequestException("orderedIds must match this lesson's question set exactly");
+    }
+
+    await this.prisma.$executeRaw`
+      UPDATE "Question"
+      SET "order" = CASE id
+        ${Prisma.join(
+          orderedIds.map((id, index) => Prisma.sql`WHEN ${id} THEN ${index}`),
+          ' ',
+        )}
+        ELSE "order"
+      END
+      WHERE id IN (${Prisma.join(orderedIds)})
+    `;
+
+    return { ok: true };
   }
 }

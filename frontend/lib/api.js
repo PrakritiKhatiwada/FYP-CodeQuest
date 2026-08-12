@@ -92,4 +92,9 @@ export const api = {
   adminUpdateQuestion: (id, body) =>
     request(`/admin/questions/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
   adminDeleteQuestion: (id) => request(`/admin/questions/${id}`, { method: "DELETE" }),
+  adminReorderQuestions: (lessonId, orderedIds) =>
+    request(`/admin/questions/reorder`, {
+      method: "PATCH",
+      body: JSON.stringify({ lessonId, orderedIds }),
+    }),
 };

@@ -13,6 +13,7 @@ import {
 import { AdminService } from './admin.service';
 import { CreateQuestionDto } from './dto/create-question.dto';
 import { UpdateQuestionDto } from './dto/update-question.dto';
+import { ReorderQuestionsDto } from './dto/reorder-questions.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { CreateModuleDto } from './dto/create-module.dto';
 import { UpdateModuleDto } from './dto/update-module.dto';
@@ -89,6 +90,15 @@ export class AdminController {
   @Post('questions')
   createQuestion(@Body() dto: CreateQuestionDto) {
     return this.adminService.createQuestion(dto);
+  }
+
+  // IMPORTANT: this static route must come before @Patch('questions/:id').
+  // NestJS matches routes in declaration order, and ParseIntPipe on the
+  // :id route below would otherwise try to parse "reorder" as a number
+  // and throw a 400 before this handler is ever reached.
+  @Patch('questions/reorder')
+  reorderQuestions(@Body() dto: ReorderQuestionsDto) {
+    return this.adminService.reorderQuestions(dto.lessonId, dto.orderedIds);
   }
 
   @Patch('questions/:id')

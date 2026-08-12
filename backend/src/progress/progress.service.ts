@@ -10,6 +10,13 @@ function todayKey() {
   return new Date().toISOString().slice(0, 10);
 }
 
+/** Yesterday's date key, relative to `todayKey()`. */
+function yesterdayKey() {
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
 @Injectable()
 export class ProgressService {
   constructor(
@@ -126,6 +133,27 @@ export class ProgressService {
     return this.repo.save(entity);
   }
 
+  /**
+   * Updates the streak based on when the user was last active, relative
+   * to today:
+   *  - already active today            -> unchanged (no double-count)
+   *  - last active yesterday           -> streak + 1 (consecutive day)
+   *  - last active before that / never -> streak resets to 1 (gap, or first day)
+   */
+  private applyStreak(entity: UserProgressEntity): void {
+    const today = todayKey();
+    if (entity.lastActiveDate === today) {
+      return;
+    }
+
+    if (entity.lastActiveDate === yesterdayKey()) {
+      entity.streak += 1;
+    } else {
+      entity.streak = 1;
+    }
+    entity.lastActiveDate = today;
+  }
+
   async completeLesson(userId: string, lessonId: string, earnedXp: number): Promise<UserProgressEntity> {
     const entity = await this.findOrCreate(userId);
     const order = await this.flatLessonIds();
@@ -141,11 +169,7 @@ export class ProgressService {
     entity.xp += Math.max(0, earnedXp);
     entity.hearts = HEARTS_MAX;
 
-    const today = todayKey();
-    if (entity.lastActiveDate !== today) {
-      entity.streak += 1;
-      entity.lastActiveDate = today;
-    }
+    this.applyStreak(entity);
 
     return this.repo.save(entity);
   }

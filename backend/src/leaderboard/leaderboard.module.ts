@@ -1,10 +1,12 @@
 import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { UserProgressEntity } from '../progress/entities/user-progress.entity';
+import { PrismaModule } from '../prisma/prisma.module';
 import { LeaderboardService } from './leaderboard.service';
 import { LeaderboardController } from './leaderboard.controller';
-import { ProgressModule } from '../progress/progress.module';
 
 @Module({
-  imports: [ProgressModule],
+  imports: [TypeOrmModule.forFeature([UserProgressEntity]), PrismaModule],
   controllers: [LeaderboardController],
   providers: [LeaderboardService],
 })

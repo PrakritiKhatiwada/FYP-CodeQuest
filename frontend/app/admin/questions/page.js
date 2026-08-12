@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Trash2, Plus } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Trash2, Plus, Pencil, X, GripVertical, ChevronUp, ChevronDown } from "lucide-react";
 import { Card, SectionTitle, BigButton } from "../../../components/UI";
 import { api } from "../../../lib/api";
 
@@ -18,13 +18,28 @@ const EMPTY_FORM = {
 
 // Confirmed shape from GET /admin/questions?lessonId=...:
 //   { lessonId, lessonTitle, questions: [...] }
-// This backend has no separate "built-in" question source — every
-// question lives in one table, so all of them are admin-added/custom.
 function normalizeLessonData(raw) {
   if (!raw) return { lessonTitle: "", custom: [] };
   return {
     lessonTitle: raw.lessonTitle ?? "",
     custom: Array.isArray(raw.questions) ? raw.questions : [],
+  };
+}
+
+// Turn a saved question (server shape) back into edit-form shape.
+function questionToForm(q) {
+  return {
+    type: q.type,
+    prompt: q.prompt ?? "",
+    code: q.code ?? "",
+    options:
+      q.type === "mcq"
+        ? [...(q.options ?? []), "", "", "", ""].slice(0, Math.max(4, (q.options ?? []).length))
+        : ["", "", "", ""],
+    answer: q.answer !== undefined && q.answer !== null ? String(q.answer) : "0",
+    pattern: q.pattern ?? "",
+    hint: q.hint ?? "",
+    placeholder: q.placeholder ?? "",
   };
 }
 
@@ -35,21 +50,17 @@ function Bone({ className = "" }) {
 }
 
 function PageSkeleton() {
-  // Shown immediately on mount, before modules ever arrives.
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         <Bone className="h-7 w-56" />
         <Bone className="h-4 w-80" />
       </div>
-
       <Card>
         <Bone className="h-4 w-16 mb-2" />
         <Bone className="h-12 w-full" />
       </Card>
-
       <QuestionsSkeleton />
-
       <Card>
         <Bone className="h-4 w-32 mb-3" />
         <Bone className="h-12 w-full mb-3" />
@@ -61,7 +72,6 @@ function PageSkeleton() {
 }
 
 function QuestionsSkeleton() {
-  // Shown while a lesson's questions are (re)loading, e.g. after switching lessons.
   return (
     <Card>
       <Bone className="h-4 w-40 mb-3" />
@@ -87,6 +97,15 @@ export default function AdminQuestionsPage() {
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState(null);
 
+  // --- edit state ---
+  const [editingId, setEditingId] = useState(null); // null = add mode
+
+  // --- reorder state ---
+  const [dragIndex, setDragIndex] = useState(null);
+  const [overIndex, setOverIndex] = useState(null);
+  const [savingOrder, setSavingOrder] = useState(false);
+  const dragging = useRef(false);
+
   useEffect(() => {
     api
       .adminGetLessons()
@@ -102,6 +121,8 @@ export default function AdminQuestionsPage() {
     if (!lessonId) return;
     setQuestionsError(null);
     setLoadingQuestions(true);
+    setEditingId(null);
+    setForm(EMPTY_FORM);
     api
       .adminGetQuestions(lessonId)
       .then((raw) => {
@@ -117,15 +138,7 @@ export default function AdminQuestionsPage() {
     });
   }
 
-  async function handleAddQuestion(e) {
-    e.preventDefault();
-    setFormError(null);
-
-    if (!form.prompt.trim()) {
-      setFormError("Prompt is required.");
-      return;
-    }
-
+  function buildBody() {
     const body = {
       lessonId,
       type: form.type,
@@ -135,56 +148,127 @@ export default function AdminQuestionsPage() {
 
     if (form.type === "mcq") {
       const options = form.options.map((o) => o.trim()).filter(Boolean);
-      if (options.length < 2) {
-        setFormError("Add at least 2 options.");
-        return;
-      }
+      if (options.length < 2) return { error: "Add at least 2 options." };
       const answerIndex = Number(form.answer);
       if (Number.isNaN(answerIndex) || answerIndex < 0 || answerIndex >= options.length) {
-        setFormError("Pick which option is correct.");
-        return;
+        return { error: "Pick which option is correct." };
       }
       body.options = options;
       body.answer = answerIndex;
     } else if (form.type === "fill") {
-      if (!form.code.trim()) {
-        setFormError("Add the code/text with a blank for a fill-in-the-blank question.");
-        return;
-      }
-      if (!form.answer.trim()) {
-        setFormError("Add the expected answer.");
-        return;
-      }
+      if (!form.code.trim()) return { error: "Add the code/text with a blank for a fill-in-the-blank question." };
+      if (!form.answer.trim()) return { error: "Add the expected answer." };
       body.code = form.code.trim();
       body.answer = form.answer.trim();
     } else if (form.type === "code") {
-      if (!form.pattern.trim()) {
-        setFormError("Add a regex pattern the submitted code must match.");
-        return;
-      }
+      if (!form.pattern.trim()) return { error: "Add a regex pattern the submitted code must match." };
       body.pattern = form.pattern.trim();
       body.placeholder = form.placeholder.trim() || undefined;
     }
 
+    return { body };
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    setFormError(null);
+
+    if (!form.prompt.trim()) {
+      setFormError("Prompt is required.");
+      return;
+    }
+
+    const { body, error } = buildBody();
+    if (error) {
+      setFormError(error);
+      return;
+    }
+
     setSubmitting(true);
     try {
-      await api.adminCreateQuestion(body);
+      if (editingId) {
+        await api.adminUpdateQuestion(editingId, body);
+      } else {
+        await api.adminCreateQuestion(body);
+      }
       setForm(EMPTY_FORM);
+      setEditingId(null);
       await refreshQuestions();
     } catch (err) {
-      setFormError(err.message || "Couldn't add the question.");
+      setFormError(err.message || "Couldn't save the question.");
     } finally {
       setSubmitting(false);
     }
   }
 
+  function startEdit(q) {
+    setEditingId(q.id);
+    setForm(questionToForm(q));
+    setFormError(null);
+  }
+
+  function cancelEdit() {
+    setEditingId(null);
+    setForm(EMPTY_FORM);
+    setFormError(null);
+  }
+
   async function handleDelete(id) {
     try {
       await api.adminDeleteQuestion(id);
+      if (editingId === id) cancelEdit();
       await refreshQuestions();
     } catch (err) {
       setQuestionsError(err.message);
     }
+  }
+
+  // --- reorder logic ---
+
+  function moveItem(from, to) {
+    if (!lessonData) return;
+    const list = lessonData.custom;
+    if (to < 0 || to >= list.length || from === to) return;
+
+    const next = [...list];
+    const [item] = next.splice(from, 1);
+    next.splice(to, 0, item);
+
+    setLessonData({ ...lessonData, custom: next }); // optimistic
+    persistOrder(next);
+  }
+
+  async function persistOrder(orderedList) {
+    setSavingOrder(true);
+    setQuestionsError(null);
+    const orderedIds = orderedList.map((q) => q.id);
+    try {
+      await api.adminReorderQuestions(lessonId, orderedIds);
+    } catch (err) {
+      setQuestionsError(err.message || "Couldn't save the new order.");
+      await refreshQuestions(); // roll back to server truth
+    } finally {
+      setSavingOrder(false);
+    }
+  }
+
+  function handleDragStart(index) {
+    dragging.current = true;
+    setDragIndex(index);
+  }
+
+  function handleDragEnter(index) {
+    if (!dragging.current || dragIndex === null || index === dragIndex) return;
+    setOverIndex(index);
+  }
+
+  function handleDragEnd() {
+    if (dragIndex !== null && overIndex !== null && dragIndex !== overIndex) {
+      moveItem(dragIndex, overIndex);
+    }
+    dragging.current = false;
+    setDragIndex(null);
+    setOverIndex(null);
   }
 
   if (loadError) {
@@ -231,7 +315,10 @@ export default function AdminQuestionsPage() {
         lessonData && (
           <>
             <Card>
-              <SectionTitle>Questions{lessonData.lessonTitle ? ` for ${lessonData.lessonTitle}` : ""}</SectionTitle>
+              <div className="flex items-center justify-between mb-1">
+                <SectionTitle>Questions{lessonData.lessonTitle ? ` for ${lessonData.lessonTitle}` : ""}</SectionTitle>
+                {savingOrder && <span className="text-xs font-bold text-cq-gray">Saving order…</span>}
+              </div>
               {loadingQuestions ? (
                 <ul className="flex flex-col gap-2">
                   {[0, 1, 2].map((i) => (
@@ -244,42 +331,114 @@ export default function AdminQuestionsPage() {
                 <p className="text-sm text-cq-gray font-semibold">No custom questions yet for this lesson.</p>
               ) : (
                 <ul className="flex flex-col gap-2">
-                  {lessonData.custom.map((q) => (
-                    <li
-                      key={q.id}
-                      className="flex items-start justify-between gap-2 px-3 py-2 rounded-xl bg-cq-greenBg text-sm font-semibold text-cq-ink"
-                    >
-                      <span>
-                        <span className="uppercase text-xs font-extrabold text-cq-greenDark mr-2">{q.type}</span>
-                        {q.prompt}
-                      </span>
-                      <button
-                        onClick={() => handleDelete(q.id)}
-                        aria-label="Delete question"
-                        className="text-cq-redDark flex-shrink-0"
+                  {lessonData.custom.map((q, index) => {
+                    const isDragTarget = overIndex === index && dragIndex !== null && dragIndex !== index;
+                    const isDragging = dragIndex === index;
+                    const isBeingEdited = editingId === q.id;
+                    return (
+                      <li
+                        key={q.id}
+                        draggable
+                        onDragStart={() => handleDragStart(index)}
+                        onDragEnter={() => handleDragEnter(index)}
+                        onDragOver={(e) => e.preventDefault()}
+                        onDragEnd={handleDragEnd}
+                        className={[
+                          "flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-semibold text-cq-ink transition-all",
+                          isBeingEdited ? "bg-cq-blueBg ring-2 ring-cq-blue" : "bg-cq-greenBg",
+                          isDragging ? "opacity-40" : "opacity-100",
+                          isDragTarget ? "ring-2 ring-cq-green -translate-y-0.5" : "",
+                        ].join(" ")}
                       >
-                        <Trash2 size={16} />
-                      </button>
-                    </li>
-                  ))}
+                        <button
+                          className="cursor-grab active:cursor-grabbing text-cq-gray/60 hover:text-cq-gray flex-shrink-0"
+                          aria-label="Drag to reorder"
+                          type="button"
+                        >
+                          <GripVertical size={16} />
+                        </button>
+
+                        <div className="flex flex-col flex-shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => moveItem(index, index - 1)}
+                            disabled={index === 0}
+                            className="text-cq-gray/60 hover:text-cq-gray disabled:opacity-20"
+                            aria-label="Move up"
+                          >
+                            <ChevronUp size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => moveItem(index, index + 1)}
+                            disabled={index === lessonData.custom.length - 1}
+                            className="text-cq-gray/60 hover:text-cq-gray disabled:opacity-20"
+                            aria-label="Move down"
+                          >
+                            <ChevronDown size={14} />
+                          </button>
+                        </div>
+
+                        <span className="flex-1">
+                          <span className="uppercase text-xs font-extrabold text-cq-greenDark mr-2">{q.type}</span>
+                          {q.prompt}
+                        </span>
+
+                        <button
+                          onClick={() => (isBeingEdited ? cancelEdit() : startEdit(q))}
+                          aria-label={isBeingEdited ? "Cancel edit" : "Edit question"}
+                          className="text-cq-blue flex-shrink-0"
+                          type="button"
+                        >
+                          {isBeingEdited ? <X size={16} /> : <Pencil size={16} />}
+                        </button>
+
+                        <button
+                          onClick={() => handleDelete(q.id)}
+                          aria-label="Delete question"
+                          className="text-cq-redDark flex-shrink-0"
+                          type="button"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </Card>
 
             <Card>
-              <SectionTitle>Add a question</SectionTitle>
-              <form onSubmit={handleAddQuestion} className="flex flex-col gap-3">
+              <div className="flex items-center justify-between mb-1">
+                <SectionTitle>{editingId ? "Edit question" : "Add a question"}</SectionTitle>
+                {editingId && (
+                  <button
+                    type="button"
+                    onClick={cancelEdit}
+                    className="text-xs font-extrabold text-cq-gray hover:text-cq-ink"
+                  >
+                    Cancel
+                  </button>
+                )}
+              </div>
+              <form onSubmit={handleSubmit} className="flex flex-col gap-3">
                 <div>
                   <label className="block text-xs font-extrabold text-cq-gray mb-1">Type</label>
                   <select
                     value={form.type}
                     onChange={(e) => setForm({ ...EMPTY_FORM, type: e.target.value })}
-                    className="w-full px-4 py-3 rounded-xl border-2 border-cq-grayLight outline-none focus:border-cq-blue font-semibold text-sm"
+                    disabled={!!editingId}
+                    className="w-full px-4 py-3 rounded-xl border-2 border-cq-grayLight outline-none focus:border-cq-blue font-semibold text-sm disabled:opacity-50"
                   >
                     <option value="mcq">Multiple choice</option>
                     <option value="fill">Fill in the blank</option>
                     <option value="code">Write code (regex-checked)</option>
                   </select>
+                  {editingId && (
+                    <p className="text-xs text-cq-gray mt-1">
+                      Type can't be changed while editing — delete and re-add to change it.
+                    </p>
+                  )}
                 </div>
 
                 <div>
@@ -389,7 +548,7 @@ export default function AdminQuestionsPage() {
                     <BigButton
                       type="submit"
                       disabled={submitting}
-                      label={submitting ? "ADDING…" : "ADD QUESTION"}
+                      label={submitting ? (editingId ? "SAVING…" : "ADDING…") : editingId ? "SAVE CHANGES" : "ADD QUESTION"}
                       color="green"
                     />
                   </div>
