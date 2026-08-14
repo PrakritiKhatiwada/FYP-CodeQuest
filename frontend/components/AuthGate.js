@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { AuthProvider, useAuth } from "../context/AuthContext";
 import AppShell from "./AppShell";
 
-const PUBLIC_PATHS = ["/login", "/register"];
+const PUBLIC_PATHS = ["/login", "/register", "/forgot-password", "/reset-password"];
 
 function Bone({ className = "" }) {
   return <div className={`animate-pulse rounded-lg bg-cq-grayLight/70 ${className}`} />;
@@ -21,7 +21,6 @@ function AuthLoadingSkeleton() {
         <Bone className="h-10 w-full" />
         <Bone className="h-10 w-full" />
       </div>
-
       <div className="flex-1 flex flex-col gap-6 p-6 max-w-3xl mx-auto w-full">
         <div className="flex flex-col gap-2">
           <Bone className="h-7 w-48" />
@@ -41,11 +40,13 @@ function Gate({ children }) {
   const { user, loading } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
+
   const isPublicPath = PUBLIC_PATHS.includes(pathname);
   const isAdminPath = pathname === "/admin" || pathname.startsWith("/admin/");
 
   useEffect(() => {
     if (loading) return;
+
     if (!user && !isPublicPath) {
       router.replace("/login");
     } else if (user && isPublicPath) {

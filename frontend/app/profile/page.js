@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Flame, Gem, LogOut, RotateCcw, Trophy, User } from "lucide-react";
+import { Flame, Gem, KeyRound, RotateCcw, Trophy, User } from "lucide-react";
 import { Card, SectionTitle, BigButton } from "../../components/UI";
 import { api } from "../../lib/api";
 import { useAppData } from "../../context/AppDataContext";
@@ -68,7 +68,7 @@ function ProfileSkeleton() {
 
 export default function ProfilePage() {
   const { reload } = useAppData();
-  const { logout } = useAuth();
+  useAuth();
   const router = useRouter();
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState(null);
@@ -95,9 +95,8 @@ export default function ProfilePage() {
     }
   }
 
-  async function handleLogout() {
-    await logout();
-    router.replace("/login");
+  function handleChangePassword() {
+    router.push("/change-password");
   }
 
   if (error) return <p className="p-6 text-cq-redDark font-bold text-sm">{error}</p>;
@@ -184,11 +183,11 @@ export default function ProfilePage() {
           }
         />
         <BigButton
-          onClick={handleLogout}
+          onClick={handleChangePassword}
           color="gray"
           label={
             <span className="flex items-center justify-center gap-2 text-cq-ink">
-              <LogOut size={16} /> LOG OUT
+              <KeyRound size={16} /> CHANGE PASSWORD
             </span>
           }
         />
