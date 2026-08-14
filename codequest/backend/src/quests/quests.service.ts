@@ -37,6 +37,34 @@ export class QuestsService {
         reward: 15,
         completed: state.hearts === 5 && completedToday,
       },
+      // ---- new quests ----
+      {
+        id: 'earn-50-xp',
+        title: 'Earn 50 XP',
+        icon: '⭐',
+        target: 50,
+        progress: Math.min(50, state.xp % 50 === 0 && state.xp > 0 ? 50 : state.xp % 50),
+        reward: 20,
+        completed: completedToday && state.xp % 50 === 0 && state.xp > 0,
+      },
+      {
+        id: 'full-hearts-active',
+        title: 'Keep full hearts all day',
+        icon: '❤️',
+        target: 1,
+        progress: state.hearts === 5 ? 1 : 0,
+        reward: 8,
+        completed: state.hearts === 5 && completedToday,
+      },
+      {
+        id: 'earn-100-xp',
+        title: 'Earn 100 XP in a day',
+        icon: '🏆',
+        target: 100,
+        progress: Math.min(100, state.xp % 100 === 0 && state.xp > 0 ? 100 : state.xp % 100),
+        reward: 25,
+        completed: completedToday && state.xp % 100 === 0 && state.xp > 0,
+      },
     ];
   }
 }

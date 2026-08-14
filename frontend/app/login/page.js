@@ -58,6 +58,11 @@ export default function LoginPage() {
             onChange={(e) => setPassword(e.target.value)}
             className="px-4 py-3 rounded-xl border-2 border-cq-grayLight outline-none focus:border-cq-blue font-semibold text-sm"
           />
+          <div className="text-right -mt-1">
+            <Link href="/forgot-password" className="text-xs font-bold text-cq-blue hover:underline">
+              Forgot password?
+            </Link>
+          </div>
           {error && <p className="text-cq-redDark text-sm font-bold">{error}</p>}
           <div className="mt-2">
             <BigButton type="submit" disabled={submitting} label={submitting ? "LOGGING IN…" : "LOG IN"} color="green" />
