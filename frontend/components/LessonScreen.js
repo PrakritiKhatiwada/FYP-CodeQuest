@@ -15,7 +15,13 @@ export default function LessonScreen({ lessonId, heartsMax, onClose, onComplete 
   const [loadError, setLoadError] = useState(null);
   const [queue, setQueue] = useState([]); // remaining question indices to answer; wrong ones get pushed to the back
   const [totalQuestions, setTotalQuestions] = useState(0);
-  const [hearts, setHearts] = useState(heartsMax);
+
+  // hearts is now sourced from the SHARED backend progress, not reset to
+  // heartsMax on every mount — otherwise losing a heart in one lesson would
+  // silently "come back" full the next time any lesson is opened.
+  const [hearts, setHearts] = useState(null); // null while we haven't fetched real progress yet
+  const [heartsLoaded, setHeartsLoaded] = useState(false);
+
   const [selected, setSelected] = useState([]); // always an array now; single-select uses a 1-item array
   const [textAnswer, setTextAnswer] = useState("");
   const [feedback, setFeedback] = useState(null); // { correct, hint, correctOption }
@@ -40,6 +46,7 @@ export default function LessonScreen({ lessonId, heartsMax, onClose, onComplete 
       .catch((e) => setLoadError(e.message));
   }
 
+  // Fetch the lesson content once.
   useEffect(() => {
     let cancelled = false;
     setLoadError(null);
@@ -56,9 +63,37 @@ export default function LessonScreen({ lessonId, heartsMax, onClose, onComplete 
     };
   }, [lessonId]);
 
+  // Fetch the user's REAL current hearts from the backend, independent of
+  // lesson content. This is what fixes hearts "refilling" when switching
+  // lessons: we no longer assume the player starts every lesson at max.
+  useEffect(() => {
+    let cancelled = false;
+    setHeartsLoaded(false);
+    api
+      .getProgress()
+      .then((progress) => {
+        if (cancelled) return;
+        const real = Math.max(0, Math.min(heartsMax, progress.hearts ?? heartsMax));
+        setHearts(real);
+        setHeartsLoaded(true);
+        if (real <= 0) {
+          setOutOfHearts(true);
+        }
+      })
+      .catch(() => {
+        if (cancelled) return;
+        // If we can't fetch real progress, fail safe to heartsMax rather
+        // than blocking the lesson entirely.
+        setHearts(heartsMax);
+        setHeartsLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [lessonId, heartsMax]);
+
   function resetAttemptState() {
     if (lesson) startQueueFor(lesson);
-    setHearts(heartsMax);
     setSelected([]);
     setTextAnswer("");
     setFeedback(null);
@@ -98,7 +133,7 @@ export default function LessonScreen({ lessonId, heartsMax, onClose, onComplete 
       if (result.correct) {
         setEarnedThisLesson((e) => e + result.earnedXp);
       } else {
-        setHearts((h) => Math.max(0, h - 1));
+        setHearts((h) => Math.max(0, (h ?? heartsMax) - 1));
         api.loseHeart().catch(() => {});
       }
     } catch (e) {
@@ -137,7 +172,17 @@ export default function LessonScreen({ lessonId, heartsMax, onClose, onComplete 
 
   async function restartLesson() {
     resetAttemptState();
-    api.refillHearts().catch(() => {});
+    // Hearts now regenerate on their own over time (see backend); this no
+    // longer instantly refills them — it just resets the current lesson's
+    // question queue and re-syncs with whatever the real heart count is.
+    try {
+      const progress = await api.getProgress();
+      const real = Math.max(0, Math.min(heartsMax, progress.hearts ?? 0));
+      setHearts(real);
+      if (real <= 0) setOutOfHearts(true);
+    } catch {
+      // ignore — keep whatever we had before
+    }
   }
 
   if (loadError) {
@@ -158,7 +203,7 @@ export default function LessonScreen({ lessonId, heartsMax, onClose, onComplete 
     );
   }
 
-  if (!lesson) {
+  if (!lesson || !heartsLoaded) {
     return (
       <FullScreenCenter>
         <p className="text-cq-gray font-bold font-display">Loading lesson…</p>
@@ -379,13 +424,15 @@ function OutOfHearts({ onRestart, onClose }) {
         <Heart size={40} color="#EA2B2B" />
       </div>
       <h2 className="text-2xl font-extrabold text-cq-ink font-display">Out of hearts!</h2>
-      <p className="text-sm max-w-xs text-cq-gray">You've run out of hearts. Restart the lesson to try again.</p>
+      <p className="text-sm max-w-xs text-cq-gray">
+        You've run out of hearts. Hearts refill over time — come back later, or check in again in a bit.
+      </p>
       <div className="w-full max-w-xs mt-4 flex flex-col gap-2">
         <BigButton
           onClick={onRestart}
           label={
             <span className="flex items-center justify-center gap-2">
-              <RotateCcw size={18} /> RESTART LESSON
+              <RotateCcw size={18} /> CHECK HEARTS
             </span>
           }
           color="blue"

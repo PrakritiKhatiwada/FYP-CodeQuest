@@ -6,6 +6,8 @@ import { LessonStatus } from '../common/types';
 import { UserProgressEntity } from './entities/user-progress.entity';
 import { PrismaService } from '../prisma/prisma.service';
 
+const HEART_REGEN_MS = 4 * 60 * 60 * 1000; // 1 heart every 4 hours
+
 function todayKey() {
   return new Date().toISOString().slice(0, 10);
 }
@@ -77,8 +79,52 @@ export class ProgressService {
     return { status, changed };
   }
 
+  /**
+   * Regenerates hearts based on elapsed time since the last heart was lost.
+   * One heart comes back every HEART_REGEN_MS. Any "leftover" time that
+   * hasn't yet earned a full heart is preserved (not reset to zero), so
+   * players don't lose partial progress toward their next heart.
+   * Returns true if `entity` was mutated (caller should persist it).
+   */
+  private applyHeartRegen(entity: UserProgressEntity): boolean {
+    if (entity.hearts >= HEARTS_MAX || !entity.lastHeartLostAt) {
+      return false;
+    }
+
+    const elapsedMs = Date.now() - entity.lastHeartLostAt.getTime();
+    const regenCount = Math.floor(elapsedMs / HEART_REGEN_MS);
+    if (regenCount <= 0) {
+      return false;
+    }
+
+    const newHearts = Math.min(HEARTS_MAX, entity.hearts + regenCount);
+    const heartsGained = newHearts - entity.hearts;
+    entity.hearts = newHearts;
+
+    if (entity.hearts >= HEARTS_MAX) {
+      entity.lastHeartLostAt = null;
+    } else {
+      // Advance the clock by exactly the time "spent" on the hearts we
+      // granted, keeping the remainder counting toward the next one.
+      entity.lastHeartLostAt = new Date(
+        entity.lastHeartLostAt.getTime() + heartsGained * HEART_REGEN_MS,
+      );
+    }
+
+    return true;
+  }
+
+  /** Milliseconds until the next heart regenerates, or 0 if hearts are full / not regenerating. */
+  msUntilNextHeart(entity: UserProgressEntity): number {
+    if (entity.hearts >= HEARTS_MAX || !entity.lastHeartLostAt) return 0;
+    const elapsedMs = Date.now() - entity.lastHeartLostAt.getTime();
+    const remaining = HEART_REGEN_MS - (elapsedMs % HEART_REGEN_MS);
+    return Math.max(0, remaining);
+  }
+
   private async findOrCreate(userId: string): Promise<UserProgressEntity> {
     let entity = await this.repo.findOne({ where: { userId } });
+    let needsSave = false;
 
     if (!entity) {
       try {
@@ -89,6 +135,7 @@ export class ProgressService {
           hearts: HEARTS_MAX,
           lessonStatus: await this.initialLessonStatus(),
           lastActiveDate: null,
+          lastHeartLostAt: null,
         });
         entity = await this.repo.save(entity);
       } catch (err: any) {
@@ -106,6 +153,14 @@ export class ProgressService {
     const { status, changed } = this.reconcileLessonStatus(order, entity.lessonStatus ?? {});
     if (changed) {
       entity.lessonStatus = status;
+      needsSave = true;
+    }
+
+    if (this.applyHeartRegen(entity)) {
+      needsSave = true;
+    }
+
+    if (needsSave) {
       entity = await this.repo.save(entity);
     }
 
@@ -123,13 +178,26 @@ export class ProgressService {
 
   async loseHeart(userId: string): Promise<UserProgressEntity> {
     const entity = await this.findOrCreate(userId);
-    entity.hearts = Math.max(0, entity.hearts - 1);
+    if (entity.hearts > 0) {
+      entity.hearts -= 1;
+      // Only (re)start the regen timer if it isn't already running —
+      // losing a second heart shouldn't push back the first one's timer.
+      if (!entity.lastHeartLostAt) {
+        entity.lastHeartLostAt = new Date();
+      }
+    }
     return this.repo.save(entity);
   }
 
+  /**
+   * Manual/admin refill — instantly restores hearts to max and clears the
+   * regen timer. Intentionally NOT called by the normal "out of hearts"
+   * flow anymore; players wait for natural regeneration instead.
+   */
   async refillHearts(userId: string): Promise<UserProgressEntity> {
     const entity = await this.findOrCreate(userId);
     entity.hearts = HEARTS_MAX;
+    entity.lastHeartLostAt = null;
     return this.repo.save(entity);
   }
 
@@ -168,6 +236,7 @@ export class ProgressService {
 
     entity.xp += Math.max(0, earnedXp);
     entity.hearts = HEARTS_MAX;
+    entity.lastHeartLostAt = null;
 
     this.applyStreak(entity);
 

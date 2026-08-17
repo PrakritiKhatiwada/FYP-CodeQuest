@@ -23,4 +23,7 @@ export class UserProgressEntity {
 
   @Column({ type: 'timestamptz', default: () => 'now()' })
   joinedAt: Date;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  lastHeartLostAt: Date | null;
 }
