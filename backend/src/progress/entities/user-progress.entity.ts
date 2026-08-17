@@ -4,26 +4,26 @@ import { LessonStatus } from '../../common/types';
 @Entity({ name: 'user_progress' })
 export class UserProgressEntity {
   @PrimaryColumn({ type: 'varchar', length: 128 })
-  userId: string;
+  userId!: string;
 
   @Column({ type: 'int', default: 0 })
-  xp: number;
+  xp!: number;
 
   @Column({ type: 'int', default: 0 })
-  streak: number;
+  streak!: number;
 
   @Column({ type: 'int', default: 5 })
-  hearts: number;
+  hearts!: number;
 
   @Column({ type: 'jsonb', default: {} })
-  lessonStatus: Record<string, LessonStatus>;
+  lessonStatus!: Record<string, LessonStatus>;
 
   @Column({ type: 'varchar', length: 10, nullable: true })
-  lastActiveDate: string | null;
+  lastActiveDate!: string | null;
 
   @Column({ type: 'timestamptz', default: () => 'now()' })
-  joinedAt: Date;
+  joinedAt!: Date;
 
   @Column({ type: 'timestamptz', nullable: true })
-  lastHeartLostAt: Date | null;
+  lastHeartLostAt!: Date | null;
 }
