@@ -5,13 +5,18 @@ import { X, Heart, Check, Star, Gem, RotateCcw } from "lucide-react";
 import { BigButton } from "./UI";
 import { api } from "../lib/api";
 
+// Question types that require selecting exactly one option
+const SINGLE_SELECT_TYPES = ["mcq"];
+// Question types that allow selecting multiple options
+const MULTI_SELECT_TYPES = ["msq", "multi", "multiple", "checkbox"];
+
 export default function LessonScreen({ lessonId, heartsMax, onClose, onComplete }) {
   const [lesson, setLesson] = useState(null);
   const [loadError, setLoadError] = useState(null);
   const [queue, setQueue] = useState([]); // remaining question indices to answer; wrong ones get pushed to the back
   const [totalQuestions, setTotalQuestions] = useState(0);
   const [hearts, setHearts] = useState(heartsMax);
-  const [selected, setSelected] = useState(null);
+  const [selected, setSelected] = useState([]); // always an array now; single-select uses a 1-item array
   const [textAnswer, setTextAnswer] = useState("");
   const [feedback, setFeedback] = useState(null); // { correct, hint, correctOption }
   const [checking, setChecking] = useState(false);
@@ -54,7 +59,7 @@ export default function LessonScreen({ lessonId, heartsMax, onClose, onComplete 
   function resetAttemptState() {
     if (lesson) startQueueFor(lesson);
     setHearts(heartsMax);
-    setSelected(null);
+    setSelected([]);
     setTextAnswer("");
     setFeedback(null);
     setLessonDone(false);
@@ -62,11 +67,33 @@ export default function LessonScreen({ lessonId, heartsMax, onClose, onComplete 
     setEarnedThisLesson(0);
   }
 
+  function isMultiSelect(q) {
+    return MULTI_SELECT_TYPES.includes(q.type);
+  }
+
+  function isSingleSelect(q) {
+    return SINGLE_SELECT_TYPES.includes(q.type);
+  }
+
+  function toggleOption(q, i) {
+    if (isMultiSelect(q)) {
+      setSelected((prev) => (prev.includes(i) ? prev.filter((x) => x !== i) : [...prev, i]));
+    } else {
+      setSelected([i]);
+    }
+  }
+
   async function handleCheck() {
     const qIndex = queue[0];
     setChecking(true);
     try {
-      const result = await api.checkAnswer(lessonId, qIndex, { selected, textAnswer });
+      // Send a single index for single-select (back-compat), array for multi-select
+      const q = lesson.questions[qIndex];
+      const payload = isMultiSelect(q)
+        ? { selected, textAnswer }
+        : { selected: selected[0] ?? null, textAnswer };
+
+      const result = await api.checkAnswer(lessonId, qIndex, payload);
       setFeedback(result);
       if (result.correct) {
         setEarnedThisLesson((e) => e + result.earnedXp);
@@ -93,7 +120,7 @@ export default function LessonScreen({ lessonId, heartsMax, onClose, onComplete 
     const nextQueue = feedback?.correct ? rest : [...rest, current];
 
     setFeedback(null);
-    setSelected(null);
+    setSelected([]);
     setTextAnswer("");
     setQueue(nextQueue);
 
@@ -155,6 +182,13 @@ export default function LessonScreen({ lessonId, heartsMax, onClose, onComplete 
   const answered = feedback !== null;
   const resolved = totalQuestions - queue.length;
   const pct = Math.round(((resolved + (answered ? 1 : 0)) / totalQuestions) * 100);
+  const multi = isMultiSelect(q);
+  const single = isSingleSelect(q);
+  const isChoiceType = multi || single;
+
+  const canCheck = isChoiceType
+    ? selected.length === 0
+    : textAnswer.trim() === "";
 
   return (
     <div className="fixed inset-0 z-50 bg-white flex flex-col">
@@ -178,17 +212,24 @@ export default function LessonScreen({ lessonId, heartsMax, onClose, onComplete 
         <div className="w-full max-w-md pt-4">
           <p className="text-xl font-extrabold mb-5 text-cq-ink font-display">{q.prompt}</p>
 
-          {q.type === "mcq" && (
+          {multi && (
+            <p className="text-xs font-bold text-cq-gray mb-3 uppercase tracking-wide">
+              Select all that apply
+            </p>
+          )}
+
+          {isChoiceType && (
             <div className="flex flex-col gap-3">
               {q.options.map((opt, i) => (
                 <McqOption
                   key={i}
                   opt={opt}
                   i={i}
+                  multi={multi}
                   feedback={feedback}
                   selected={selected}
                   answered={answered}
-                  onSelect={() => setSelected(i)}
+                  onSelect={() => toggleOption(q, i)}
                 />
               ))}
             </div>
@@ -247,7 +288,7 @@ export default function LessonScreen({ lessonId, heartsMax, onClose, onComplete 
           {!answered ? (
             <BigButton
               onClick={handleCheck}
-              disabled={checking || (q.type === "mcq" ? selected === null : textAnswer.trim() === "")}
+              disabled={checking || canCheck}
               label={checking ? "CHECKING…" : "CHECK"}
               color="green"
             />
@@ -268,9 +309,21 @@ function FullScreenCenter({ children }) {
   );
 }
 
-function McqOption({ opt, i, feedback, selected, answered, onSelect }) {
-  const isSelected = selected === i;
-  const isCorrectOpt = answered && feedback.correctOption === i;
+function McqOption({ opt, i, multi, feedback, selected, answered, onSelect }) {
+  const isSelected = selected.includes(i);
+
+  // feedback.correctOption is a single index for mcq, or an array of indices for multi
+  const correctSet = feedback
+    ? new Set(
+        Array.isArray(feedback.correctOption)
+          ? feedback.correctOption
+          : feedback.correctOption !== undefined && feedback.correctOption !== null
+          ? [feedback.correctOption]
+          : []
+      )
+    : new Set();
+
+  const isCorrectOpt = answered && correctSet.has(i);
   const isWrongSelected = answered && isSelected && !isCorrectOpt;
 
   let classes = "border-cq-grayLight bg-white text-cq-ink";
@@ -282,12 +335,21 @@ function McqOption({ opt, i, feedback, selected, answered, onSelect }) {
     <button
       disabled={answered}
       onClick={onSelect}
-      className={`cq-btn text-left px-4 py-3 rounded-2xl font-bold text-base border-2 font-body ${classes} ${
+      className={`cq-btn text-left px-4 py-3 rounded-2xl font-bold text-base border-2 font-body flex items-center gap-3 ${classes} ${
         isWrongSelected ? "cq-shake" : ""
       }`}
       style={{ "--sh": "#E5E5E5" }}
     >
-      {opt}
+      {multi && (
+        <span
+          className={`w-5 h-5 rounded-md border-2 flex items-center justify-center flex-shrink-0 ${
+            isSelected ? "bg-cq-blue border-cq-blue" : "border-cq-grayLight"
+          }`}
+        >
+          {isSelected && <Check size={14} strokeWidth={4} className="text-white" />}
+        </span>
+      )}
+      <span className="flex-1">{opt}</span>
     </button>
   );
 }
