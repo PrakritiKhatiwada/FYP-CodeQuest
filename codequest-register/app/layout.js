@@ -1,8 +1,8 @@
 import "./globals.css";
 
 export const metadata = {
-  title: "CodeQuest: Create your account",
-  description: "Register for CodeQuest and start learning to code.",
+  title: "CodeQuest",
+  description: "Learn HTML, JavaScript, Python and more, one small lesson a day.",
 };
 
 export default function RootLayout({ children }) {

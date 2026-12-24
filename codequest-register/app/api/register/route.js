@@ -1,20 +1,9 @@
 import { NextResponse } from "next/server";
-import { promises as fs } from "fs";
-import path from "path";
 import crypto from "crypto";
+import { readUsers, writeUsers, hashPassword, publicUser } from "../../../lib/users";
+import { setSessionCookie } from "../../../lib/session";
 
 export const runtime = "nodejs";
-
-const DATA_DIR = path.join(process.cwd(), "data");
-const USERS_FILE = path.join(DATA_DIR, "users.json");
-
-async function readUsers() {
-  try {
-    return JSON.parse(await fs.readFile(USERS_FILE, "utf8"));
-  } catch {
-    return [];
-  }
-}
 
 export async function POST(req) {
   let body;
@@ -43,18 +32,16 @@ export async function POST(req) {
     return NextResponse.json({ message: "An account with this email already exists." }, { status: 409 });
   }
 
-  const salt = crypto.randomBytes(16).toString("hex");
-  const hash = crypto.scryptSync(password, salt, 64).toString("hex");
   const user = {
     id: crypto.randomUUID(),
     name,
     email,
-    passwordHash: `${salt}:${hash}`,
+    passwordHash: hashPassword(password),
     createdAt: new Date().toISOString(),
   };
 
-  await fs.mkdir(DATA_DIR, { recursive: true });
-  await fs.writeFile(USERS_FILE, JSON.stringify([...users, user], null, 2));
+  await writeUsers([...users, user]);
 
-  return NextResponse.json({ user: { id: user.id, name: user.name, email: user.email } }, { status: 201 });
+  const res = NextResponse.json({ user: publicUser(user) }, { status: 201 });
+  return setSessionCookie(res, user);
 }
