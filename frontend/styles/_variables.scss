@@ -1,0 +1,54 @@
+$cq-green: #58CC02;
+$cq-green-dark: #46A302;
+$cq-green-bg: #D7FFB8;
+$cq-blue: #1CB0F6;
+$cq-blue-dark: #1899D6;
+$cq-red: #FF4B4B;
+$cq-red-dark: #EA2B2B;
+$cq-yellow: #FFC800;
+$cq-yellow-dark: #E5B400;
+$cq-purple: #CE82FF;
+$cq-purple-dark: #A568CC;
+$cq-ink: #3C3C3C;
+$cq-gray: #AFAFAF;
+$cq-gray-light: #E5E5E5;
+$cq-bg-soft: #F7F7F7;
+
+$font-display: 'Baloo 2', Nunito, system-ui, sans-serif;
+$font-body: Nunito, system-ui, sans-serif;
+
+$bp-sm: 640px;
+$bp-md: 768px;
+$bp-lg: 1024px;
+$bp-xl: 1280px;
+$bp-2xl: 1536px;
+
+@mixin sm-up {
+  @media (min-width: $bp-sm) {
+    @content;
+  }
+}
+
+@mixin md-up {
+  @media (min-width: $bp-md) {
+    @content;
+  }
+}
+
+@mixin lg-up {
+  @media (min-width: $bp-lg) {
+    @content;
+  }
+}
+
+@mixin xl-up {
+  @media (min-width: $bp-xl) {
+    @content;
+  }
+}
+
+@mixin xxl-up {
+  @media (min-width: $bp-2xl) {
+    @content;
+  }
+}

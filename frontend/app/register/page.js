@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BigButton, Card } from "../../components/UI";
 import { useAuth } from "../../context/AuthContext";
+import styles from "./register.module.scss";
 
 export default function RegisterPage() {
   const { register } = useAuth();
@@ -30,19 +31,19 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="w-full max-w-sm">
-      <div className="flex items-center justify-center gap-2 mb-8">
-        <div className="w-10 h-10 rounded-xl flex items-center justify-center text-white text-base font-extrabold bg-cq-green">
+    <div className={styles.page}>
+      <div className={styles.brand}>
+        <div className={styles.logo}>
           {"</>"}
         </div>
-        <span className="font-extrabold text-2xl text-cq-green font-display">CodeQuest</span>
+        <span className={styles.title}>CodeQuest</span>
       </div>
 
       <Card>
-        <h1 className="font-display font-extrabold text-xl text-cq-ink mb-1">Create your account</h1>
-        <p className="text-sm text-cq-gray font-semibold mb-5">Start learning to code today, for free.</p>
+        <h1 className={styles.cardHeading}>Create your account</h1>
+        <p className={styles.cardSubtitle}>Start learning to code today, for free.</p>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+        <form onSubmit={handleSubmit} className={styles.form}>
           <input
             type="text"
             required
@@ -50,7 +51,7 @@ export default function RegisterPage() {
             placeholder="Name"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="px-4 py-3 rounded-xl border-2 border-cq-grayLight outline-none focus:border-cq-blue font-semibold text-sm"
+            className={styles.input}
           />
           <input
             type="email"
@@ -58,7 +59,7 @@ export default function RegisterPage() {
             placeholder="Email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="px-4 py-3 rounded-xl border-2 border-cq-grayLight outline-none focus:border-cq-blue font-semibold text-sm"
+            className={styles.input}
           />
           <input
             type="password"
@@ -67,10 +68,10 @@ export default function RegisterPage() {
             placeholder="Password (min. 6 characters)"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="px-4 py-3 rounded-xl border-2 border-cq-grayLight outline-none focus:border-cq-blue font-semibold text-sm"
+            className={styles.input}
           />
-          {error && <p className="text-cq-redDark text-sm font-bold">{error}</p>}
-          <div className="mt-2">
+          {error && <p className={styles.error}>{error}</p>}
+          <div className={styles.submitWrap}>
             <BigButton
               type="submit"
               disabled={submitting}
@@ -81,9 +82,9 @@ export default function RegisterPage() {
         </form>
       </Card>
 
-      <p className="text-center text-sm font-semibold text-cq-gray mt-5">
+      <p className={styles.footer}>
         Already have an account?{" "}
-        <Link href="/login" className="text-cq-blue font-extrabold hover:underline">
+        <Link href="/login">
           Log in
         </Link>
       </p>

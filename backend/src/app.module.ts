@@ -27,7 +27,8 @@ import { UserEntity } from './auth/entities/user.entity';
         entities: [UserProgressEntity, UserEntity],
         // Fine for a demo app: auto-creates/updates tables from entities.
         // Swap for real migrations before running this in production.
-        synchronize: true,
+        synchronize: config.get<string>('DB_SYNCHRONIZE') === 'true',
+        ssl: config.get<string>('DB_SSL') === 'true',
       }),
     }),
     AuthModule,

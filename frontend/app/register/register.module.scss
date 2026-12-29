@@ -1,0 +1,102 @@
+@use "../../styles/variables" as *;
+
+.page {
+  width: 100%;
+  max-width: 24rem;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-bottom: 2rem;
+
+  .logo {
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 0.75rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 1rem;
+    line-height: 1.5rem;
+    font-weight: 800;
+    background: $cq-green;
+  }
+
+  .title {
+    font-family: $font-display;
+    font-weight: 800;
+    font-size: 1.5rem;
+    line-height: 2rem;
+    color: $cq-green;
+  }
+}
+
+.cardHeading {
+  font-family: $font-display;
+  font-weight: 800;
+  font-size: 1.25rem;
+  line-height: 1.75rem;
+  color: $cq-ink;
+  margin-bottom: 0.25rem;
+}
+
+.cardSubtitle {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: $cq-gray;
+  font-weight: 600;
+  margin-bottom: 1.25rem;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+
+  .input {
+    padding: 0.75rem 1rem;
+    border-radius: 0.75rem;
+    border: 2px solid $cq-gray-light;
+    outline: none;
+    font-weight: 600;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+
+    &:focus {
+      border-color: $cq-blue;
+    }
+  }
+
+  .error {
+    color: $cq-red-dark;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 700;
+  }
+
+  .submitWrap {
+    margin-top: 0.5rem;
+  }
+}
+
+.footer {
+  text-align: center;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+  color: $cq-gray;
+  margin-top: 1.25rem;
+
+  a {
+    color: $cq-blue;
+    font-weight: 800;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+}

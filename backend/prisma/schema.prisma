@@ -28,9 +28,22 @@ model Question {
   pattern     String? // regex for code questions
   hint        String?
   placeholder String?
+  language    String?
+  starterCode String?
   order       Int      @default(0)
   createdAt   DateTime @default(now())
+  testCases   TestCase[]
   @@index([lessonId])
+}
+model TestCase {
+  id             Int      @id @default(autoincrement())
+  questionId     Int
+  input          String   @default("")
+  expectedOutput String
+  isHidden       Boolean  @default(true)
+  order          Int      @default(0)
+  question       Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  @@index([questionId])
 }
 model Module {
   id        String   @id

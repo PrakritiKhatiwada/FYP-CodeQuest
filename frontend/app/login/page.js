@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BigButton } from "../../components/UI";
 import { useAuth } from "../../context/AuthContext";
+import styles from "./login.module.scss";
 
 // Original owl mascot for the center of the illustration — round body,
 // big soft eyes, simple wing/foot shapes; deliberately different head
@@ -53,7 +54,7 @@ function SideCharacter({ hair, skin, top, bottom, flip }) {
 }
 
 // Small original line icons — used instead of emoji everywhere in this page.
-function Icon({ name, className = "w-5 h-5" }) {
+function Icon({ name, className = styles.icon }) {
   const common = { className, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" };
   switch (name) {
     case "puzzle":
@@ -128,64 +129,61 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="fixed inset-0 w-screen h-screen grid md:grid-cols-2 bg-white overflow-y-auto overflow-x-hidden">
+    <div className={styles.page}>
       {/* Illustration side */}
-      <div className="hidden md:flex flex-col items-center relative bg-gradient-to-br from-[#8CE85E] via-[#4FBE33] to-[#2E8A2E] px-10 pt-20 pb-10 text-white overflow-hidden">
+      <div className={styles.illustration}>
         {/* dotted grid backdrop */}
-        <div
-          className="absolute inset-0 opacity-[0.12]"
-          style={{ backgroundImage: "radial-gradient(#ffffff 1px, transparent 1px)", backgroundSize: "22px 22px" }}
-        />
+        <div className={styles.dots} />
         {/* soft glow */}
-        <div className="absolute top-1/3 left-1/2 -translate-x-1/2 w-72 h-72 rounded-full bg-white/15 blur-3xl" />
+        <div className={styles.glow} />
 
-        <div className="relative w-full max-w-md">
-          <div className="flex justify-center">
-            <div className="inline-flex items-center gap-2 bg-white/95 rounded-full pl-2 pr-4 py-1.5 shadow-md">
-              <span className="w-7 h-7 rounded-full bg-[#2E8A2E] flex items-center justify-center text-sm text-white">{"</>"}</span>
-              <span className="text-sm font-bold text-[#1D4A38]">CodeQuest</span>
+        <div className={styles.content}>
+          <div className={styles.badgeRow}>
+            <div className={styles.badge}>
+              <span className={styles.badgeIcon}>{"</>"}</span>
+              <span className={styles.badgeText}>CodeQuest</span>
             </div>
           </div>
 
-          <div className="relative mt-8 flex items-center justify-center gap-6">
+          <div className={styles.crewRow}>
             {/* left-side characters */}
-            <div className="flex flex-col gap-5">
+            <div className={styles.crewColumn}>
               <SideCharacter hair="#1F2937" skin="#C99A6C" top="#F472B6" bottom="#34D399" />
               <SideCharacter hair="#7C3AED" skin="#F5C6A0" top="#312E81" bottom="#7C3AED" flip />
             </div>
 
             {/* owl in the middle, on its own soft plate */}
-            <div className="w-40 h-40 rounded-full bg-white shadow-xl flex items-center justify-center ring-4 ring-white/40">
+            <div className={styles.owlPlate}>
               <OwlMascot size={100} />
             </div>
 
             {/* right-side characters */}
-            <div className="flex flex-col gap-5">
+            <div className={styles.crewColumn}>
               <SideCharacter hair="#0F172A" skin="#E7B98F" top="#FDBA74" bottom="#0EA5E9" />
               <SideCharacter hair="#92400E" skin="#F5C6A0" top="#FDE68A" bottom="#92400E" flip />
             </div>
           </div>
 
-          <div className="text-center mt-8">
-            <p className="font-display font-extrabold text-2xl leading-snug drop-shadow-sm">
+          <div className={styles.tagline}>
+            <p className={styles.headline}>
               Learn. Practice. Ship.
             </p>
-            <p className="text-sm text-white/90 font-semibold mt-1">
+            <p className={styles.subheadline}>
               The place your whole coding journey lives.
             </p>
           </div>
 
           {/* feature + achievement chips to fill out the lower space */}
-          <div className="mt-10 grid grid-cols-4 gap-3 max-w-sm mx-auto">
+          <div className={styles.chips}>
             {[
               ["puzzle", "Hands-on"],
               ["flame", "Streaks"],
               ["target", "Goals"],
               ["trophy", "Badges"],
             ].map(([icon, l]) => (
-              <div key={l} className="bg-white/15 rounded-2xl py-3 flex flex-col items-center gap-1.5">
-                <Icon name={icon} className="w-5 h-5 text-white" />
-                <p className="text-[11px] text-white/85 font-semibold">{l}</p>
+              <div key={l} className={styles.chip}>
+                <Icon name={icon} className={styles.featureIcon} />
+                <p className={styles.chipLabel}>{l}</p>
               </div>
             ))}
           </div>
@@ -193,69 +191,69 @@ export default function LoginPage() {
       </div>
 
       {/* Form side */}
-      <div className="flex flex-col justify-center items-center px-8 py-12">
-      <div className="w-full max-w-sm">
-        <div className="flex items-center gap-2 mb-8 md:hidden">
-          <div className="w-10 h-10 rounded-xl flex items-center justify-center text-white text-base font-extrabold bg-cq-green">
+      <div className={styles.formSide}>
+      <div className={styles.formPanel}>
+        <div className={styles.mobileBrand}>
+          <div className={styles.mobileLogo}>
             {"</>"}
           </div>
-          <span className="font-extrabold text-2xl text-cq-ink font-display">CodeQuest</span>
+          <span className={styles.mobileTitle}>CodeQuest</span>
         </div>
 
-        <h1 className="font-display font-extrabold text-2xl text-cq-ink mb-1">Sign in to your account</h1>
-        <p className="text-sm text-cq-gray font-semibold mb-6">Log in to keep your streak going.</p>
+        <h1 className={styles.title}>Sign in to your account</h1>
+        <p className={styles.subtitle}>Log in to keep your streak going.</p>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <div>
-            <label className="text-xs font-extrabold tracking-wide text-cq-ink mb-1.5 block">EMAIL</label>
+        <form onSubmit={handleSubmit} className={styles.form}>
+          <div className={styles.field}>
+            <label className={styles.label}>EMAIL</label>
             <input
               type="email"
               required
               placeholder="e.g. code12@gmail.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full px-4 py-3 rounded-xl border-2 border-cq-grayLight outline-none focus:border-cq-green font-semibold text-sm"
+              className={styles.input}
             />
           </div>
 
-          <div>
-            <label className="text-xs font-extrabold tracking-wide text-cq-ink mb-1.5 block">PASSWORD</label>
-            <div className="relative">
+          <div className={styles.field}>
+            <label className={styles.label}>PASSWORD</label>
+            <div className={styles.passwordWrap}>
               <input
                 type={showPassword ? "text" : "password"}
                 required
                 placeholder="Your password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full px-4 py-3 pr-11 rounded-xl border-2 border-cq-grayLight outline-none focus:border-cq-green font-semibold text-sm"
+                className={`${styles.input} ${styles.passwordInput}`}
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-cq-gray text-sm"
+                className={styles.toggle}
                 aria-label={showPassword ? "Hide password" : "Show password"}
               >
-                {showPassword ? <Icon name="eyeOff" className="w-4 h-4" /> : <Icon name="eye" className="w-4 h-4" />}
+                {showPassword ? <Icon name="eyeOff" className={styles.toggleIcon} /> : <Icon name="eye" className={styles.toggleIcon} />}
               </button>
             </div>
           </div>
 
-          {error && <p className="text-cq-redDark text-sm font-bold">{error}</p>}
+          {error && <p className={styles.error}>{error}</p>}
 
-          <div className="mt-2">
+          <div className={styles.submitWrap}>
             <BigButton type="submit" disabled={submitting} label={submitting ? "LOGGING IN…" : "LOG IN"} color="green" />
           </div>
 
-          <div className="text-center">
-            <Link href="/forgot-password" className="text-sm font-bold text-cq-green hover:underline">
+          <div className={styles.forgot}>
+            <Link href="/forgot-password">
               Forgot password?
             </Link>
           </div>
         </form>
 
-        <p className="text-center text-sm font-semibold text-cq-gray mt-6">
+        <p className={styles.footer}>
           New here?{" "}
-          <Link href="/register" className="text-cq-green font-extrabold hover:underline">
+          <Link href="/register">
             Create an account
           </Link>
         </p>
