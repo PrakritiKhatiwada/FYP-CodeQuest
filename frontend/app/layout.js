@@ -1,4 +1,4 @@
-import "./globals.css";
+import "./globals.scss";
 import AuthGate from "../components/AuthGate";
 
 export const metadata = {
